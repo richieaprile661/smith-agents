@@ -195,6 +195,14 @@ def _lamp_fit(count, span, gap):
     return 12, 0
 
 
+def _lamp_marks(count, extent, margin, gap):
+    """Mark size and spacing for `count` lamps along `extent` pixels, with
+    `margin` points kept clear. The extent is turned back into points by the
+    scale itself: a point is not a whole pixel at 125% or at zoom 2.5, and
+    dividing by a rounded one let the lamps run off the strip."""
+    return _lamp_fit(count, extent / (c.SCALE * c.ZOOM) - margin, gap)
+
+
 def _brand(chip, side, provider):
     """Only the Smith icon and bare provider lamps are shown while tucked."""
     horizontal = side in ('top', 'bottom')
@@ -206,8 +214,8 @@ def _brand(chip, side, provider):
     names = c.USAGE_PROVIDERS
     # Lamps run along the strip's short side; the top strip packs them edge to
     # edge beside the lettering. A lamp's canvas carries 8pt of halo all round.
-    span = (chip.height if horizontal else RAIL_W) - c.px(4 if horizontal else 8)
-    mark, spacing = _lamp_fit(len(names), span / c.px(1), 0 if top_edge else 6)
+    mark, spacing = _lamp_marks(len(names), chip.height if horizontal else RAIL_W,
+                                4 if horizontal else 8, 0 if top_edge else 6)
     step = c.px(mark + spacing)
     block = c.px(len(names) * mark + (len(names) - 1) * spacing)
     start = ((chip.height if horizontal else RAIL_W) - block)//2 - c.px(8)

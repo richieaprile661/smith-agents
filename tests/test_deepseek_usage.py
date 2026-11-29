@@ -255,6 +255,17 @@ class ProviderSelectorTests(unittest.TestCase):
                     self.assertGreaterEqual(min(box[3] - box[1], box[4] - box[2]), core.px(6))
                     self.assertFalse(any(overlap(box, other) for other in lamps[index + 1:]))
 
+    def test_tucked_lamps_fit_the_strip_at_every_display_scale(self):
+        # A point is not a whole pixel at 125% or at zoom 2.5: the lamps were
+        # sized as if it were, and the first and last ran off the strip.
+        for scale in (1.0, 1.25, 1.45, 1.5, 2.0, 2.5):
+            with patch.multiple(core, SCALE=scale, ZOOM=1.0):
+                for extent, margin, gap in ((core.px(64), 4, 0), (core.px(88), 8, 6)):
+                    mark, spacing = tucked._lamp_marks(len(PROVIDERS), extent, margin, gap)
+                    block = core.px(len(PROVIDERS) * mark + (len(PROVIDERS) - 1) * spacing)
+                    with self.subTest(scale=scale, extent=extent):
+                        self.assertLessEqual(block, extent)
+
     def test_lamp_click_selects_deepseek(self):
         widget = SmithAgentsWidget.__new__(SmithAgentsWidget)
         chip = core.console_base((core.CONSOLE_W, core.BAR_H))
