@@ -54,8 +54,11 @@ SESSIONS = [
     # In-widget Allow/Deny exists only for Claude Code in VS Code with the
     # optional launcher, so the session asking for approval is a VS Code one.
     {"id": "readme-api", "name": "api-service", "provider": "claude",
-     "model": "claude-opus-4-6", "entrypoint": "claude-vscode", "state": "needs", "idle": 95,
+     "model": "claude-opus-5-5", "entrypoint": "claude-vscode", "state": "needs", "idle": 95,
      "_portrait": "smith-05-over-glasses",
+     "steps": [("Read the orders schema", "completed"), ("Write the migration", "completed"),
+               ("Run the migration", "in_progress"), ("Update the queries", "pending"),
+               ("Run the API tests", "pending")],
      "tail": [("cmd", "Bash npm run migrate")],
      "permissions": [{"actionable": True, "request": {
          "tool_name": "Bash", "input": {"command": "npm run migrate"},
@@ -64,24 +67,52 @@ SESSIONS = [
      "latest_message": "The migration is ready. I need approval to run it.",
      "context_tokens": 412000, "context_capacity": 1000000,
      "_window_state": "background"},
+    # A session in the Claude desktop app, mid-turn: its step list and turn clock.
     {"id": "readme-design", "name": "design-system", "provider": "claude",
-     "model": "claude-sonnet-4-6", "entrypoint": "cli", "state": "done", "idle": 42,
-     "_portrait": "smith-09-faint-smile",
+     "model": "claude-sonnet-5-5", "entrypoint": "claude-desktop", "state": "working", "idle": 3,
+     "_portrait": "smith-02-smirk", "_turn": 134, "_hours": 5,
+     "steps": [("Audit the spacing scale", "completed"), ("Update the button tokens", "in_progress"),
+               ("Fix the card padding", "pending"), ("Check dark mode", "pending")],
      "tail": [("cmd", "Edit src/tokens.css")],
      "last_request": "Tighten the spacing scale and update the button tokens.",
-     "latest_message": "Components are ready to review. Buttons now use the new scale.",
+     "latest_message": "The scale is down to six steps. Moving the buttons onto it now.",
      "context_tokens": 31800, "context_capacity": 200000,
-     "_window_state": "hidden"},
+     "_window_state": "background"},
+    # The fourth provider, and the one session at rest.
+    {"id": "readme-notes", "name": "research-notes", "provider": "deepseek",
+     "model": "deepseek-v4-pro", "entrypoint": "deepseek-desktop", "state": "done", "idle": 42,
+     "_portrait": "smith-09-faint-smile",
+     "tail": [("cmd", "Write notes/pricing.md")],
+     "last_request": "Summarize the pricing research into one page.",
+     "latest_message": "The summary is in notes/pricing.md, with the three open questions at the end.",
+     "context_tokens": 22400, "context_capacity": 128000,
+     "_window_state": "hidden", "can_terminate": False},
 ]
+
+# Sessions left open in the Claude desktop app, as app_sessions.summary counts them.
+OPEN_SESSIONS = {
+    "total": 9, "working": 1, "today": 3, "recent": 2, "stale_count": 3,
+    "stale": [
+        {"id": "readme-open-%d" % index, "title": title, "days": days, "project": project,
+         "worktree": False, "host_session": "readme-open-%d" % index, "entrypoint": "claude-desktop"}
+        for index, (title, days, project) in enumerate((
+            ("Checkout flow spike", 12, "storefront"),
+            ("Try a darker palette", 6, "design-system"),
+            ("Orders export script", 4, "api-service")))],
+}
 
 
 def sessions(now):
     rows = []
     for spec in SESSIONS:
         row = dict(spec, pid=0, cwd="~/Projects/" + spec["name"], branch="main",
-                   since=now - spec["idle"] - 3 * 3600, active=spec["state"] == "working",
+                   since=now - spec["idle"] - spec.get("_hours", 3) * 3600,
+                   active=spec["state"] == "working",
                    stale=False)
         row["tail"] = list(spec["tail"]) + [("prompt", "")]
+        row["steps"] = [{"content": content, "status": status} for content, status in spec.get("steps", ())]
+        if spec.get("_turn"):
+            row["turn_started"] = now - spec["_turn"]
         rows.append(row)
     return rows
 
@@ -110,26 +141,31 @@ def render_parts(theme, zoom, out_dir):
 
     for provider, readings in metrics.items():
         image, _ = core.render_console(readings, None, demo_stats(), agents, now,
-                                       provider=provider, figure_elapsed=settled)
+                                       provider=provider, figure_elapsed=settled,
+                                       idle=OPEN_SESSIONS)
         save("console-" + provider, image)
         save("header-" + provider, image.crop((core.SHADOW_PAD - 20, core.SHADOW_PAD - 20,
                                               image.width - core.SHADOW_PAD + 20,
                                               core.SHADOW_PAD + core.BAR_H)))
         for side in ("right", "top"):
             image, _, _ = tucked.render(
-                # The top strip runs along the sheet's width: main sessions only
+                # The top strip runs along the sheet's width: three main sessions
                 # there, the colleagues ride in the side rail beneath their parent.
-                core.sort_agents(agents if side != 'top' else [a for a in agents if not a.get('sub')]),
+                core.sort_agents(agents if side != 'top' else [
+                    a for a in agents if not a.get('sub') and a["id"] != "readme-notes"]),
                 readings, readings[0], now, side=side,
                 provider=provider, usage_open=True, figure_elapsed=settled,
                 max_width=core.px(900), max_height=core.px(900))
             save(side + "-" + provider, image)
-    image, _ = core.render_console(metrics["claude"], None, demo_stats(), agents[:2], now,
-                                   open_id="readme-storefront", provider="claude",
-                                   figure_elapsed=settled)
+    # The hero and the session sheet: a Claude desktop session with its step
+    # list and turn clock, a Codex one beside it, and the Open sessions panel.
+    pair = [agent for agent in agents if agent["id"] in ("readme-design", "readme-storefront")]
+    image, _ = core.render_console(metrics["claude"], None, demo_stats(), pair, now,
+                                   open_id="readme-design", provider="claude",
+                                   figure_elapsed=settled, idle=OPEN_SESSIONS)
     save("console-open", image)
-    image, _ = core.render_console(metrics["claude"], None, demo_stats(), agents[:2], now,
-                                   provider="claude", figure_elapsed=settled)
+    image, _ = core.render_console(metrics["claude"], None, demo_stats(), pair, now,
+                                   provider="claude", figure_elapsed=settled, idle=OPEN_SESSIONS)
     save("hero", image)
     # Keep the full name on one baseline, in the widget's live brand typeface.
     # Separate Smith/AGENTS assets made the README title look disconnected.
@@ -248,7 +284,7 @@ def compose_hero(parts):
     for i, line in enumerate(("See the work. Watch your usage.", "Keep your screen.")):
         pen.text((76, y + 250 + i * 46), line, font=font(31), fill=MUTED)
     pen.line((76, height - 172, 684, height - 172), fill=LINE, width=2)
-    pen.text((76, height - 143), "CLAUDE CODE  +  CODEX  +  HERMES AGENT", font=font(25, True), fill=INK)
+    pen.text((76, height - 143), "CLAUDE  +  CODEX  +  HERMES  +  DEEPSEEK", font=font(25, True), fill=INK)
     pen.text((76, height - 101), "Windows & macOS", font=font(25), fill=MUTED)
     canvas.alpha_composite(console, (WIDTH - console.width - 48, (height - console.height) // 2))
     return canvas
@@ -272,7 +308,7 @@ def compose_social(parts):
     pen.text((56, 248), "In view.", font=font(60, True), fill=INK)
     for i, line in enumerate(("Sessions tucked at the edge.", "Usage in one dashboard.")):
         pen.text((60, 358 + i * 38), line, font=font(25), fill=MUTED)
-    pen.text((60, 530), "CLAUDE CODE + CODEX + HERMES", font=font(19, True), fill="#3ddc6a")
+    pen.text((60, 530), "CLAUDE + CODEX + HERMES + DEEPSEEK", font=font(19, True), fill="#3ddc6a")
     pen.text((60, 560), "WINDOWS & MACOS", font=font(19, True), fill=MUTED)
 
     def drop_shadow(box, radius, blur, alpha):
@@ -307,15 +343,19 @@ def compose_work(parts):
     canvas.alpha_composite(console, (40, 260))
     note(pen, 860, 550, "01", "Recognize the session", [
         "A figure, project name, and provider.", "Context sits just below the identity."])
-    note(pen, 860, 1090, "02", "Read the latest activity", [
+    note(pen, 860, 880, "02", "Follow the steps", [
+        "The session's own step list: done, in hand,", "and waiting. The clock times the turn."])
+    note(pen, 860, 1170, "03", "Read the latest activity", [
         "Open a card for its current command", "or latest reply, then Go to session."])
-    note(pen, 860, 1470, "03", "Keep the details folded", [
+    note(pen, 860, 1440, "04", "Keep the details folded", [
         "Read more reveals extra controls", "and session metadata when needed."])
+    note(pen, 860, 1850, "05", "Count what is left open", [
+        "Sessions left open in the Claude app,", "and the ones worth closing."])
     return canvas
 
 
 def compose_usage(parts):
-    canvas, pen = sheet(880, "02", "Usage, in a field of signals.",
+    canvas, pen = sheet(924, "02", "Usage, in a field of signals.",
                         "Each lit cell is 1% used. Five hours and a week, side by side.")
     for x, provider, colour in ((48, "codex", BLUE), (824, "claude", ORANGE)):
         pen.text((x + 24, 274), provider.capitalize(), font=font(34, True), fill=colour)
@@ -325,6 +365,8 @@ def compose_usage(parts):
     pen.line((72, 778, WIDTH - 72, 778), fill=LINE, width=2)
     pen.text((72, 806), "Tucked? Click a provider logo to unfold its attached usage drawer.",
              font=font(26), fill=MUTED)
+    pen.text((72, 848), "No 5-hour limit on your plan? The fields show the week and your model's "
+             "weekly limit.", font=font(26), fill=MUTED)
     return canvas
 
 
@@ -433,6 +475,25 @@ def sample_history():
     return snapshots, readings
 
 
+def sample_account_readings():
+    """Account readings in the shape the running widget hands the dashboard."""
+    from datetime import datetime, timedelta, timezone
+    from smith_agents import codex_usage, core
+    now = datetime.now(timezone.utc)
+    soon, later = (now + timedelta(hours=2, minutes=10)).isoformat(), (now + timedelta(days=3)).isoformat()
+    claude = core.build_metrics({"limits": [
+        {"kind": "session", "percent": 42, "resets_at": soon},
+        {"kind": "weekly_all", "percent": 18, "resets_at": later},
+        {"kind": "weekly_scoped", "percent": 9, "resets_at": later,
+         "scope": {"model": {"display_name": "Fable"}}}]})
+    codex = codex_usage.build_metrics({"rateLimits": {
+        "primary": {"usedPercent": 71, "windowDurationMins": 300, "resetsAt": int(now.timestamp()) + 7800},
+        "secondary": {"usedPercent": 31, "windowDurationMins": 10080,
+                      "resetsAt": int(now.timestamp()) + 3 * 86400}}})
+    return [{"provider": "Claude", "metrics": claude, "observed_at": now.timestamp()},
+            {"provider": "Codex", "metrics": codex, "observed_at": now.timestamp()}]
+
+
 def render_dashboard(out_dir):
     """The real dashboard page, served with sample history, in a headless browser."""
     from unittest.mock import patch
@@ -449,17 +510,28 @@ def render_dashboard(out_dir):
     projects = [{"id": data["id"], "name": data["project"], "path": path,
                  "sessions": len(data["sessions"]), "sources": {}} for path, data in snapshots.items()]
     service = DashboardService()
+    service.share_account_readings(sample_account_readings)
     with patch.object(history, "discover_projects", return_value=projects), \
          patch.object(history, "snapshot", side_effect=lambda path: dict(snapshots[path])), \
          patch.object(allowance_log, "read", return_value=readings):
         url = service.url(projects[0]["id"])
         with sync_playwright() as browser:
-            chrome = browser.chromium.launch()
+            try:
+                chrome = browser.chromium.launch()
+            except Exception:
+                # Playwright's own Chromium is not downloaded: an installed
+                # Chrome draws the page the same.
+                chrome = browser.chromium.launch(channel="chrome")
             page = chrome.new_page(viewport={"width": 1440, "height": 1040}, device_scale_factor=2)
             page.goto(url)
             page.wait_for_selector(".cal-cell .cal-allow")
             page.wait_for_timeout(800)
             page.screenshot(path=str(Path(out_dir) / "dashboard.png"))
+            # The other tab: every account limit, as the widget last read it.
+            page.set_viewport_size({"width": 1440, "height": 1440})
+            page.click("text=Plan usage")
+            page.wait_for_timeout(1500)
+            page.screenshot(path=str(Path(out_dir) / "plan.png"))
             chrome.close()
     service.stop()
 
@@ -482,6 +554,24 @@ def compose_dashboard(parts):
              "that overlapped.", font=font(25), fill=MUTED)
     pen.text((72, y + 40), "Recorded from the day the widget starts saving readings. "
              "Earlier days stay unrecorded.", font=font(25), fill=MUTED)
+    return canvas
+
+
+def compose_plan(parts):
+    from PIL import Image
+    path = parts / "plan.png"
+    if not path.exists():
+        return None
+    shot = Image.open(path).convert("RGBA")
+    width = WIDTH - 144
+    shot = shot.resize((width, round(shot.height * width / shot.width)), Image.LANCZOS)
+    canvas, pen = sheet(shot.height + 350, "06", "How much room is left.",
+                        "Every limit on your plans, as the widget last read it.")
+    frame = Image.new("RGBA", (shot.width + 4, shot.height + 4), LINE)
+    canvas.alpha_composite(frame, (70, 270))
+    canvas.alpha_composite(shot, (72, 272))
+    pen.text((72, shot.height + 306), "Plan usage shows what remains of each limit, when it resets, "
+             "and how it moves while the page is open.", font=font(25), fill=MUTED)
     return canvas
 
 
@@ -535,6 +625,9 @@ def main():
             dashboard = compose_dashboard(parts)
             if dashboard is not None:
                 images["github-matrix-dashboard%s.png" % suffix] = dashboard
+            plan = compose_plan(parts)
+            if plan is not None:
+                images["github-matrix-plan%s.png" % suffix] = plan
             social = compose_social(parts) if scheme == "dark" else None
             if social is not None:
                 images["github-social-preview.png"] = social

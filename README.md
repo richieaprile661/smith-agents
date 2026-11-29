@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/github-matrix-hero-dark.png">
-  <img src="docs/images/github-matrix-hero.png" alt="Smith Agents: Your agents. In view. The Matrix widget shows Claude and Codex sessions as code-drawn portraits with context, activity, and separate 5-hour and weekly usage fields." width="880">
+  <img src="docs/images/github-matrix-hero.png" alt="Smith Agents: Your agents. In view. The Matrix widget shows a Claude desktop session with its step list and turn clock, a Codex session, the Open sessions count, and separate 5-hour and weekly usage fields." width="880">
 </picture>
 </p>
 
@@ -18,22 +18,26 @@
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-555" alt="Windows and macOS">
 </p>
 
-**Smith Agents** keeps your **Claude Code**, **Codex**, and **Hermes Agent** sessions in view on
-**Windows and macOS**. See what your agents are doing, check account usage, and
-jump back to a session from a small floating widget or a strip at the edge of
-your screen.
+**Smith Agents** keeps your **Claude**, **Codex**, **Hermes Agent**, and **DeepSeek Harness**
+sessions in view on **Windows and macOS**: in a terminal, in VS Code, and in the
+Claude and ChatGPT desktop apps. See what your agents are doing, check account
+usage, and jump back to a session from a small floating widget or a strip at the
+edge of your screen.
 
 [Install](#install) · [Sessions](#a-clear-view-of-every-session) · [Usage](#usage-in-a-field-of-signals) · [Screen edges](#small-at-every-edge) · [Dashboard](#see-where-your-usage-went) · [Codex setup](docs/codex.md) · [Hermes setup](docs/hermes.md)
 
-- **See the work.** Figures, context, and current activity for each session.
+- **See the work.** Figures, context, and current activity for each session,
+  with a Claude session's step list and how long its turn has run.
 - **Watch your usage.** Separate **5h** and **week** fields, in your provider's color.
 - **Keep your screen.** Tuck to any screen edge. One click on a portrait brings
   that session's window to the front.
-- **See where it went.** A dashboard with usage per day and per session, and each
-  session's share of your weekly limit.
+- **See where it went.** A dashboard with usage per day and per session, each
+  session's share of your weekly limit, and what is left of every plan limit.
+- **Close what you forgot.** A count of the sessions left open in the Claude
+  desktop app, and the ones unused for days.
 
 <p align="center">
-  <img src="docs/images/github-matrix-demo.webp" alt="The Smith Agents widget in motion: code-drawn portraits for api-service waiting for approval, design-system ready, and storefront running tests, each animating at the pace of its state." width="360">
+  <img src="docs/images/github-matrix-demo.webp" alt="The Smith Agents widget in motion: code-drawn portraits for design-system working through its steps, api-service waiting for approval, research-notes ready, and storefront running tests, each animating at the pace of its state." width="360">
 </p>
 
 **Install in one line.** Windows (PowerShell):
@@ -54,7 +58,7 @@ You need Python 3.10 or later. See [Install](#install) for details and updates.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/github-matrix-work-dark.png">
-  <img src="docs/images/github-matrix-work.png" alt="The Matrix session panel: a portrait and project identity above context, activity below, and an expanded storefront card with Go to session and folded Read more controls." width="880">
+  <img src="docs/images/github-matrix-work.png" alt="The Matrix session panel: an expanded design-system card from the Claude desktop app with its context, a turn clock reading 02:14, a four-step list with one step done and one in hand, current activity, Go to session, and folded Read more controls; below it a Codex session and the Open sessions row reading 9 open, 3 to close." width="880">
 </picture>
 
 Click a session to open its current activity or latest reply. **Go to session**
@@ -68,7 +72,9 @@ text for the reason. It doesn't always mean there's a question to answer.
 A Claude session's row shows its **step list**: cells for the steps done, in
 hand, and waiting, with the count and the step in hand (`3/5 · Fix tax
 rounding`). A working session shows how long its turn has run (`Turn 02:14`).
-Sessions of the same project sit together in the list.
+Sessions of the same project sit together in the list. Sessions in the Claude
+desktop app's Code tab and in the ChatGPT desktop app are marked **Desktop**;
+Claude's are named by their session title.
 
 Under the rows, an **Open sessions** panel counts the sessions left open in the
 Claude desktop app, and lists each one unused for three days or more with a
@@ -101,6 +107,10 @@ both; see [Connect Claude usage](#connect-claude-usage). A reading is shown
 only while it is current: once its limit window has reset, its place shows
 **—**. When a refresh fails, a reading that is still valid stays, marked as
 the last reading, and the notice says when it was taken (`Cached 19 Oct 23:12`).
+
+DeepSeek Harness has no plan limit: the header shows your account balance, and
+its **Usage** tab shows token totals from the logs the app saved on this
+computer.
 
 A Codex account with purchased credits shows the balance too: in the header
 where a plan has no 5-hour window, under the reading in the tucked drawer, on
@@ -144,6 +154,15 @@ its own window and reads your local Claude Code, Codex, and Hermes history.
   shares start on the day your widget begins saving readings. Earlier days stay
   unrecorded.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/github-matrix-plan-dark.png">
+  <img src="docs/images/github-matrix-plan.png" alt="The dashboard's Plan usage page with sample readings: Claude with 58% of the 5-hour session, 82% of the week, and 91% of the Fable week remaining; Codex with 29% of 5 hours and 69% of the week remaining; each limit with its reset time." width="880">
+</picture>
+
+The **Plan usage** tab shows what remains of every limit on your connected
+accounts, when each one resets, and how it moves while the page is open. The
+figures are the widget's own readings; the page asks the providers nothing more.
+
 ## Choose your atmosphere
 
 <picture>
@@ -162,7 +181,9 @@ You need the following:
 
 - Python 3.10 or later from [python.org](https://www.python.org/downloads/). On
   Windows, include the Python launcher (`py`).
-- Claude Code, Codex, or Hermes Agent, installed and configured.
+- Claude Code or the Claude desktop app, Codex, Hermes Agent, or DeepSeek
+  Harness, installed and configured. Reading DeepSeek Harness's saved usage
+  needs Python 3.14.
 
 To install Smith Agents, run the command for your system.
 
@@ -260,7 +281,8 @@ icon continues to launch the separate copy created by the installer.
 
 ## How it works
 
-1. **Start an agent.** Open Claude Code, Codex, or a local Hermes chat.
+1. **Start an agent.** Open Claude Code, a Claude desktop session, Codex, a
+   local Hermes chat, or DeepSeek Harness.
    Smith Agents finds it within a few seconds.
 2. **Check in.** The **Agents** tab lists your sessions. **Usage** and **Stats**
    show readings for the selected provider. Click a session to see its details.
@@ -366,4 +388,4 @@ widget, artwork, and themes.
 The code is released under the [MIT License](LICENSE). The bundled Fira Code and
 Space Grotesk fonts are under the SIL Open Font License; see [LICENSE-FONTS](LICENSE-FONTS).
 
-This project isn't affiliated with Anthropic, OpenAI, or Nous Research.
+This project isn't affiliated with Anthropic, OpenAI, Nous Research, or DeepSeek.
