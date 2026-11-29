@@ -60,6 +60,19 @@ The widget respects `CLAUDE_CONFIG_DIR` for transcripts, session files, and
 file-based credentials. Custom Keychain service names aren't supported. When you
 select a custom directory, the widget doesn't fall back to your default account.
 
+### Usage from the Claude desktop app
+
+Claude Code's login lapses after some hours unless you use Claude Code in
+Terminal. If you use Claude mostly through the desktop app, add the
+`smith-usage-feed` mod to the app (it ships in
+`smith_agents/mods/smith-usage-feed`; its README has the steps). Each session
+then writes your plan's five hour and weekly figures to a file after every turn,
+and the widget reads that file without any login.
+
+The app doesn't report a model's own weekly limit or extra-usage credits. The
+widget shows those only while Claude Code is signed in; when the login lapses,
+it keeps their last reading, drawn dim, and says when it was taken.
+
 ## Use the widget
 
 You can control the widget in the following ways:

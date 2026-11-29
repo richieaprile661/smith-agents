@@ -281,6 +281,12 @@ For the Codex setups that have been tested, see
   each session's title, folder, last use, and whether it is archived. It reads
   nothing of the conversation and changes nothing; closing a session stays in
   the app.
+- **Usage from the Claude app, figures only.** The optional `smith-usage-feed`
+  mod (`smith_agents/mods/smith-usage-feed`), once you add it to the Claude
+  desktop app, writes your plan's usage windows to one file on this computer:
+  each window's name, the percentage used, and its reset time. The widget reads
+  that file, so it can show Claude usage where Claude Code isn't signed in. The
+  mod reads no conversation text and no sign-in, and sends nothing anywhere.
 - **A local dashboard.** The dashboard is served only to this computer, on a
   loopback address with a new key each time it starts. It reads your local
   session history and doesn't upload it.

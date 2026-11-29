@@ -1522,14 +1522,32 @@ def current_readings(metrics, read_at, now, fresh_for=0):
     number: the window it measured is over, and what the new one holds is not
     known. A reading younger than ``fresh_for`` stays, as the next poll is
     about to replace it."""
-    if not read_at or now - read_at <= fresh_for:
-        return list(metrics)
     kept = []
     for metric in metrics:
+        # A reading that carries its own time is judged by it: readings from
+        # two sources sit in one list.
+        taken = metric.get("read_at") or read_at
         moment = _reset_moment(metric.get("resets_at"))
-        if moment is None or not read_at < moment.timestamp() <= now:
+        if (not taken or now - taken <= fresh_for or moment is None
+                or not taken < moment.timestamp() <= now):
             kept.append(metric)
     return kept
+
+
+def merge_readings(signed, fed):
+    """One reading per limit from two sources: what the sign-in fetched, and
+    what the desktop app's sessions reported. Each reading carries ``read_at``.
+
+    A signed-in reading that is live stands, as the two sources round
+    differently and the newer of them would flip the number by a point every
+    few minutes. Otherwise the newer reading is the one shown."""
+    chosen = {metric["key"]: metric for metric in signed}
+    for metric in fed:
+        held = chosen.get(metric["key"])
+        if held is None or (not held.get("live")
+                            and (metric.get("read_at") or 0) > (held.get("read_at") or 0)):
+            chosen[metric["key"]] = metric
+    return sorted(chosen.values(), key=lambda metric: ORDER.get(metric["key"], len(ORDER)))
 
 
 def reading_stamp(when, now):
@@ -2507,13 +2525,30 @@ def draw_signal_field(pen, metric, provider, left, top, cell=2, gap=1, columns=1
                       fill=active if i < used else inactive)
 
 
-def header_usage_metrics(metrics, provider):
+def header_slots(metrics, provider, stale=False):
+    """The header's two fields: each a name and its reading, None when there
+    is none to show.
+
+    Claude's are the five hour limit and the week. A plan without a five hour
+    limit would leave that field empty for good, so there the week moves into
+    it and the model's own weekly limit takes the second. A reading dropped as
+    out of date is not a missing limit: while the readings are stale the
+    fields keep their names."""
     if provider in SAVED_USAGE_PROVIDERS:
-        return [None, None]
+        return [('5h', None), ('week', None)]
     if provider == 'codex':
         account = [m for m in metrics if str(m.get('key', '')).startswith('codex:codex:')]
-        return [next((m for m in account if m.get('label') == label), None) for label in ('5h', '1w')]
-    return [next((m for m in metrics if m.get('key') == key), None) for key in ('session', 'weekly')]
+        return [(name, next((m for m in account if m.get('label') == label), None))
+                for name, label in (('5h', '5h'), ('week', '1w'))]
+    session, weekly, scoped = (next((m for m in metrics if m.get('key') == key), None)
+                               for key in ('session', 'weekly', 'scoped'))
+    if session is None and weekly is not None and scoped is not None and not stale:
+        return [('week', weekly), (scoped.get('label') or 'model', scoped)]
+    return [('5h', session), ('week', weekly)]
+
+
+def header_usage_metrics(metrics, provider):
+    return [metric for _, metric in header_slots(metrics, provider)]
 
 
 def render_header_signal(pen, metrics, provider, stale=False, usage_data=None):
@@ -2523,7 +2558,11 @@ def render_header_signal(pen, metrics, provider, stale=False, usage_data=None):
         return
     credits = usage_data if provider == 'codex' and isinstance(usage_data, dict) \
         and usage_data.get('provider') == 'codex' and usage_data.get('text') else None
-    for index, (label, metric) in enumerate(zip(('5h', 'week'), header_usage_metrics(metrics, provider))):
+    # A live reading is not a last reading, whatever else failed to refresh.
+    # Beside one, a kept reading is drawn dim; alone, the caption says so.
+    mixed = stale and any(metric.get('live') for metric in metrics)
+    stale = stale and not mixed
+    for index, (label, metric) in enumerate(header_slots(metrics, provider, stale)):
         center = px(116+42*index)
         font = FONT('bold', 9)
         # A Codex plan without a 5h window leaves that field blank; an account
@@ -2537,6 +2576,7 @@ def render_header_signal(pen, metrics, provider, stale=False, usage_data=None):
             value, lit = credits['text'], bool(credits.get('on_credits'))
         else:
             value, lit = (header_reading_value(metric, 'used'), True) if metric else ('—', False)
+            lit = lit and not (mixed and not metric.get('live'))
         font = MONO('book', 13)
         pen.text((center-text_w(value, font)//2, px(58)), value, font=font,
                  fill=provider_accent(provider) if lit else _ink(52))
@@ -3500,7 +3540,7 @@ def account_summary(metrics, provider=None, notice=None, data_notice=None, usage
         return ((notice[1] if isinstance(notice, tuple) else notice) or "Account usage unavailable") + " · " + name
     window = "Weekly" if weekly else metric.get("detail") or metric.get("label") or "Account"
     text = window + " · " + header_reading_value(metric, "used") + " used · " + name
-    return ("Last reading · " if data_notice else "") + text
+    return ("Last reading · " if data_notice and not metric.get("live") else "") + text
 
 
 def render_console(metrics, spend, stats, agents, now, tab="agents",

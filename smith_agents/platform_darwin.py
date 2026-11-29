@@ -920,7 +920,7 @@ class MacTray:
             symbol = Image.new("RGBA", image.size, "black")
             symbol.putalpha(image.getchannel("A"))
         self.item.button().setImage_(_native_image(symbol, template=not PORTRAITS))
-        alert = self.widget.error or any(m["pct"] >= 90 for m in self.widget.metrics)
+        alert = self.widget.usage_alert()
         self.item.button().setTitle_("!" if alert else "")
 
     @property

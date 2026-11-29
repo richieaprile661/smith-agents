@@ -88,6 +88,42 @@ class HeaderReadingTests(unittest.TestCase):
         self.assertEqual(core.header_usage_metrics([], 'codex'), [None, None])
         self.assertEqual(core.header_usage_metrics(core.build_metrics(demo_payload()), 'hermes'), [None, None])
 
+    def weekly_only(self, scoped=True):
+        """A plan with no five hour limit: the account sends weekly limits alone."""
+        limits = [{"kind": "weekly_all", "percent": 55, "resets_at": "2026-12-04T16:00:00Z"}]
+        if scoped:
+            limits.append({"kind": "weekly_scoped", "percent": 48, "resets_at": "2026-12-04T16:00:00Z",
+                           "scope": {"model": {"display_name": "Fable"}}})
+        return core.build_metrics({"limits": limits})
+
+    def test_a_plan_without_a_five_hour_limit_gives_its_field_to_the_model_limit(self):
+        with_session = core.build_metrics(demo_payload())
+        self.assertEqual([label for label, _ in core.header_slots(with_session, 'claude')], ['5h', 'week'])
+        slots = core.header_slots(self.weekly_only(), 'claude')
+        self.assertEqual([(label, metric['pct']) for label, metric in slots], [('week', 55), ('Fable', 48)])
+        # header_usage_metrics is the same two fields without their names.
+        self.assertEqual(core.header_usage_metrics(self.weekly_only(), 'claude'), [m for _, m in slots])
+
+    def test_the_five_hour_field_stays_when_there_is_nothing_to_put_in_it(self):
+        label, metric = core.header_slots(self.weekly_only(scoped=False), 'claude')[0]
+        self.assertEqual((label, metric), ('5h', None))
+        self.assertEqual(core.header_slots([], 'claude'), [('5h', None), ('week', None)])
+
+    def test_an_old_reading_keeps_the_five_hour_field_as_unknown(self):
+        """A five hour reading dropped for being out of date is not a plan
+        without the limit: the field stays, empty."""
+        slots = core.header_slots(self.weekly_only(), 'claude', stale=True)
+        self.assertEqual([label for label, _ in slots], ['5h', 'week'])
+        self.assertIsNone(slots[0][1])
+
+    def test_the_header_names_the_field_it_shows(self):
+        chip = core.console_base((core.CONSOLE_W, core.BAR_H))
+        pen = Mock(wraps=ImageDraw.Draw(chip))
+        core.render_header_signal(pen, self.weekly_only(), 'claude')
+        texts = [call.args[1] for call in pen.text.call_args_list]
+        self.assertEqual(texts[:4], ['week', '55%', 'Fable', '48%'])
+        self.assertNotIn('5h', texts)
+
     def test_signal_fields_count_used_cells_in_provider_colour(self):
         from PIL import Image
         for provider in ('codex', 'claude'):

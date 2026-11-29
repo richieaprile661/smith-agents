@@ -100,7 +100,8 @@ class WidgetReadingTests(unittest.TestCase):
         weekly = reading("weekly", 7, iso(READ_AT + 90 * HOUR))
         w = self.widget([reading("session", 0, iso(READ_AT + HOUR)), weekly], READ_AT)
         with patch("smith_agents.app.time.time", return_value=READ_AT + 30 * HOUR):
-            self.assertEqual(w._snapshot()[0], [weekly])
+            # Shown readings also say when they were taken and whether they are live.
+            self.assertEqual([metric["key"] for metric in w._snapshot()[0]], [weekly["key"]])
             notice = w._data_notice()
         self.assertIn(core.reading_stamp(w.updated_at, datetime.fromtimestamp(READ_AT + 30 * HOUR)), notice)
         self.assertIn("sign in", notice)

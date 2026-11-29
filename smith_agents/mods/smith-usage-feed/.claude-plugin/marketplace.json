@@ -1,0 +1,11 @@
+{
+  "name": "smith-agents",
+  "owner": { "name": "Smith Agents" },
+  "plugins": [
+    {
+      "name": "smith-usage-feed",
+      "source": "./",
+      "description": "Gives the Smith Agents widget your plan usage from the Claude app, with no sign-in"
+    }
+  ]
+}

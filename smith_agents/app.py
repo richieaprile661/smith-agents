@@ -12,7 +12,7 @@ import time
 import traceback
 from datetime import datetime
 from . import core, allowance_log, artwork, figure_actions, portraits, tucked, codex_usage, hermes_usage, hermes_account
-from . import deepseek_account, deepseek_usage
+from . import deepseek_account, deepseek_usage, usage_feed
 from .runtime import backend
 from .permissions import answer_permission
 from .core import (
@@ -71,6 +71,7 @@ class SmithAgentsWidget:
         self.active = []
         self.error = None
         self.updated_at = None
+        self.feed = None            # (readings, read_at) from the Claude app's sessions
         self.cached_at = 0
         self.phase = 0
         self.tuck_anim = 1.0 if self.config["tucked"] else 0.0
@@ -179,6 +180,7 @@ class SmithAgentsWidget:
             self.updated_at = datetime.now()
         else:
             threading.Thread(target=self._poll_loop, daemon=True).start()
+            threading.Thread(target=self._feed_loop, daemon=True).start()
             threading.Thread(target=self._codex_poll_loop, daemon=True).start()
             threading.Thread(target=self._hermes_poll_loop, daemon=True).start()
             threading.Thread(target=self._hermes_account_loop, daemon=True).start()
@@ -333,6 +335,23 @@ class SmithAgentsWidget:
             self.wake.wait(delay + random.uniform(0, delay * 0.2))
             self.wake.clear()
 
+    def _read_feed(self):
+        """Take in what the Claude app's sessions last reported, if it is new."""
+        found = usage_feed.read(core.CLAUDE_DIR, time.time())
+        with self.lock:
+            if not found or (self.feed and found[1] <= self.feed[1]):
+                return
+            self.feed = found
+        allowance_log.record("Claude", found[0], found[1])
+
+    def _feed_loop(self):
+        while not self.stopping.is_set():
+            try:
+                self._read_feed()
+            except Exception:
+                log_line("Claude app usage feed: " + traceback.format_exc(limit=1).strip().splitlines()[-1])
+            self.stopping.wait(usage_feed.POLL_S)
+
     def refresh_now(self, *_args):
         self.wake.set()
         self.codex_wake.set()
@@ -447,11 +466,20 @@ class SmithAgentsWidget:
                 error = data.get('error')
                 return ('Last reading · ' if data.get('updated') else '') + error if error else None
         if self.config.get("usage_provider") != "codex":
-            read_at = self.updated_at
-            if not self.error or not self._current(self.metrics, read_at and read_at.timestamp()):
+            shown = self._claude_readings()
+            if not self.error or not shown:
                 return None
+            kept = [metric for metric in shown if not metric.get("live")]
+            if not kept:
+                # The app reports the account's windows, not a model's own limit.
+                return "From the Claude app · model limits need sign-in"
+            taken = [metric["read_at"] for metric in kept if metric.get("read_at")]
             # The day matters: a reading from last month has a clock time too.
-            notice = "Cached " + core.reading_stamp(read_at, datetime.now()) if read_at else "Cached reading"
+            stamp = core.reading_stamp(datetime.fromtimestamp(min(taken)), datetime.fromtimestamp(time.time())) \
+                if taken else None
+            if len(kept) < len(shown):
+                return ", ".join(metric["label"] for metric in kept) + " cached" + (" " + stamp if stamp else "")
+            notice = "Cached " + stamp if stamp else "Cached reading"
             return notice if self.error[0] == "cached" else notice + " · " + self.error[1]
         with self.lock:
             key = "stats" if self.config.get("console_tab") == "stats" else "metrics"
@@ -459,6 +487,33 @@ class SmithAgentsWidget:
             if error and self.codex_data.get(key + "_updated"):
                 return "Last reading · " + error
             return error
+
+    def _claude_readings(self):
+        """Claude's limits from both sources, the newer reading of each: what
+        the sign-in fetched and what the Claude app's sessions reported. A
+        reading is ``live`` while its source is still supplying it."""
+        now = time.time()
+        read_at = self.updated_at.timestamp() if self.updated_at else None
+        signed = [dict(metric, read_at=read_at, live=self.error is None) for metric in self.metrics]
+        feed = getattr(self, "feed", None)
+        fed = [dict(metric, live=now - metric["read_at"] <= usage_feed.LIVE_S)
+               for metric in feed[0]] if feed else []
+        return self._current(core.merge_readings(signed, fed), None)
+
+    def _usage_notice(self, metric):
+        """What to say under one reading: the fetch's failure, unless the
+        reading shown is live from the other source."""
+        if not self.error or (metric and metric.get("live")):
+            return None
+        return self.error[1]
+
+    def usage_alert(self):
+        """Whether Claude's usage needs a look: no source has a reading that
+        is still live, or a limit is nearly spent."""
+        with self.lock:
+            shown = self._claude_readings()
+            failing = bool(self.error) and not any(metric.get("live") for metric in shown)
+        return failing or any(metric["pct"] >= 90 for metric in shown)
 
     def _current(self, metrics, read_at):
         """Readings without those whose window has reset since they were taken.
@@ -488,9 +543,11 @@ class SmithAgentsWidget:
                 return (self._current(data["metrics"], stamp), data.get("credits"), None, [],
                         ("codex", error) if error else None,
                         datetime.fromtimestamp(stamp) if stamp else None, dict(data["stats"]))
-            read_at = self.updated_at.timestamp() if self.updated_at else None
-            return (self._current(self.metrics, read_at), self.spend, self.plan, list(self.active),
-                    self.error, self.updated_at, dict(self.stats))
+            shown = self._claude_readings()
+            # A fetch that failed is no error to show while the app supplies a reading.
+            error = None if any(metric.get("live") for metric in shown) else self.error
+            return (shown, self.spend, self.plan, list(self.active),
+                    error, self.updated_at, dict(self.stats))
 
     def _paint_frame(self):
         metrics, spend, plan, active, error, updated, stats = self._snapshot()
@@ -539,7 +596,9 @@ class SmithAgentsWidget:
                                 lambda agent: figure_actions.periodic_elapsed(figure_elapsed(agent))),
                 provider=self.config.get("usage_provider", "claude"),
                 usage_open=getattr(self, '_peek_usage_open', False),
-                usage_notice=error[1] if error else None, usage_data=spend)
+                usage_notice=(self._usage_notice(core.bar_reading(metrics, front, self.config['bar_mode']))
+                              if self.config.get('usage_provider', 'claude') == 'claude'
+                              else error[1] if error else None), usage_data=spend)
             self._peek_scroll = min(self._peek_scroll, self._peek_layout.rail_scroll_max)
             self._peek_panel_scroll = min(self._peek_panel_scroll, self._peek_layout.panel_scroll_max)
             x, y = self._peek_position(image.size)

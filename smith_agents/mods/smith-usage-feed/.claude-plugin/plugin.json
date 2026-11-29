@@ -1,0 +1,6 @@
+{
+  "name": "smith-usage-feed",
+  "version": "0.1.0",
+  "description": "Gives the Smith Agents widget your plan usage from the Claude app, with no sign-in",
+  "license": "MIT"
+}
