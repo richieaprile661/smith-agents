@@ -65,6 +65,15 @@ Sessions marked as needing attention sort to the top. Yellow can mean a pending
 request, a quiet session, or unavailable activity information; check the status
 text for the reason. It doesn't always mean there's a question to answer.
 
+A Claude session's row shows its **step list**: cells for the steps done, in
+hand, and waiting, with the count and the step in hand (`3/5 · Fix tax
+rounding`). A working session shows how long its turn has run (`Turn 02:14`).
+Sessions of the same project sit together in the list.
+
+Under the rows, an **Open sessions** panel counts the sessions left open in the
+Claude desktop app, and lists each one unused for three days or more with a
+link that opens it. Closing a session stays in the app.
+
 For supported Claude Code requests in VS Code, the optional approval bridge lets
 you review and allow or deny them from the widget
 ([Windows setup](docs/windows.md), [Mac setup](docs/macos.md)). Other requests point
@@ -83,6 +92,15 @@ switch providers. A missing reading shows **—**, not zero.
 
 The **Usage** tab keeps the detailed limits and reset times. Readings refresh
 about every five minutes, or through **Refresh now** in the tray menu.
+
+On a Claude plan with no 5-hour limit, the two fields show the week and the
+model's own weekly limit instead.
+
+Claude usage comes from Claude Code's login, from the Claude desktop app, or
+both; see [Connect Claude usage](#connect-claude-usage). A reading is shown
+only while it is current: once its limit window has reset, its place shows
+**—**. When a refresh fails, a reading that is still valid stays, marked as
+the last reading, and the notice says when it was taken (`Cached 19 Oct 23:12`).
 
 A Codex account with purchased credits shows the balance too: in the header
 where a plan has no 5-hour window, under the reading in the tucked drawer, on
@@ -174,6 +192,31 @@ checksum, and starts the widget. Your settings and agent logins stay as they are
 sessions can keep running. Smith Agents doesn't check for updates on its own. If
 you installed to a custom folder with `SMITH_AGENTS_INSTALL_DIR`, set it to the
 same folder when you update.
+
+### Connect Claude usage
+
+Your sessions show up without any setup. Claude's usage numbers need one of
+these, once per computer:
+
+- **Claude Code's login.** In a terminal, run `claude`, then `/login`. The
+  widget reads that login and shows every limit, including a model's own weekly
+  limit and extra-usage credits. The login lapses after some hours unless you
+  keep using Claude Code in a terminal; the widget never renews it.
+- **The Claude desktop app.** Add the `smith-usage-feed` mod to Claude:
+
+  ```sh
+  claude plugin marketplace add richieaprile661/smith-agents
+  claude plugin install smith-usage-feed@smith-agents
+  ```
+
+  Each session started after that writes your plan's 5-hour and weekly figures
+  to a file after every turn, and the widget reads it with no login. The app
+  doesn't report a model's own weekly limit or credits.
+
+With both, the login's reading is shown while it works. When it lapses, the
+app's reading takes its place, and the limits only the login reports keep their
+last reading, drawn dim. The desktop app's own sign-in can't be used by the
+widget. Codex and Hermes need no step here.
 
 <details>
 <summary>Install from source</summary>
@@ -282,8 +325,8 @@ For the Codex setups that have been tested, see
   nothing of the conversation and changes nothing; closing a session stays in
   the app.
 - **Usage from the Claude app, figures only.** The optional `smith-usage-feed`
-  mod (`smith_agents/mods/smith-usage-feed`), once you add it to the Claude
-  desktop app, writes your plan's usage windows to one file on this computer:
+  mod ([source](smith_agents/mods/smith-usage-feed)), once you add it to the
+  Claude desktop app, writes your plan's usage windows to one file on this computer:
   each window's name, the percentage used, and its reset time. The widget reads
   that file, so it can show Claude usage where Claude Code isn't signed in. The
   mod reads no conversation text and no sign-in, and sends nothing anywhere.

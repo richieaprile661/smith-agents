@@ -14,6 +14,8 @@ The widget is split into shared code and one backend for each platform:
 | `smith_agents/runtime.py` | Selects the backend for the current operating system |
 | `smith_agents/activity.py` | Bounded tool identities, output, lifecycle, and helper transcript parsing |
 | `smith_agents/claude_activity.py` | Observes Claude task events and status-line metadata |
+| `smith_agents/usage_feed.py` | Reads the plan usage that the `smith-usage-feed` mod writes from the Claude app's sessions |
+| `smith_agents/mods/smith-usage-feed/` | The mod itself: a Claude Code plugin, listed by `.claude-plugin/marketplace.json` at the repository root |
 | `smith_agents/codex_sessions.py` | Verifies Codex ownership and reads local thread activity |
 | `smith_agents/hermes_sessions.py` | Verifies Hermes leases and reads saved activity from its local database |
 | `smith_agents/codex_hooks.py` | Optional trusted Codex lifecycle, tool, and permission snapshots |
@@ -163,6 +165,13 @@ python -m unittest discover -s tests -v
 `test_subagent_activity.py` covers parallel tool attribution, yielded commands,
 nested helpers, late task events, disconnected observers, process reuse,
 completion retention, bounded previews, and native renderer geometry.
+
+The `smith-usage-feed` mod has its own tests, run with Claude Code:
+
+```sh
+claude plugin validate smith_agents/mods/smith-usage-feed
+claude plugin test smith_agents/mods/smith-usage-feed
+```
 
 The repository ships a wheel in `release/`. After changing package code or
 resources, rebuild it before running the full suite:

@@ -64,10 +64,17 @@ select a custom directory, the widget doesn't fall back to your default account.
 
 Claude Code's login lapses after some hours unless you use Claude Code in
 Terminal. If you use Claude mostly through the desktop app, add the
-`smith-usage-feed` mod to the app (it ships in
-`smith_agents/mods/smith-usage-feed`; its README has the steps). Each session
-then writes your plan's five hour and weekly figures to a file after every turn,
-and the widget reads that file without any login.
+`smith-usage-feed` mod to the app:
+
+```sh
+claude plugin marketplace add richieaprile661/smith-agents
+claude plugin install smith-usage-feed@smith-agents
+```
+
+Each session started after that writes your plan's five hour and weekly figures
+to a file after every turn, and the widget reads that file without any login.
+The mod's source is in `smith_agents/mods/smith-usage-feed`; from a checkout,
+give `marketplace add` the checkout's path instead.
 
 The app doesn't report a model's own weekly limit or extra-usage credits. The
 widget shows those only while Claude Code is signed in; when the login lapses,
