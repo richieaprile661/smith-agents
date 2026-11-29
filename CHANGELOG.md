@@ -3,6 +3,30 @@
 The one-line installer installs the latest GitHub release, pinned by version
 and checksum. Changes on `master` reach it only when a new version is released.
 
+## 1.1.12 — 29 November 2026
+
+### Added
+- Claude usage without Claude Code's sign-in. Claude Code's sign-in lapses
+  after some hours unless Claude Code is used in a terminal, so on a computer
+  where Claude is used only through the desktop app the widget's reading went
+  out of date. A small mod for the Claude app, `smith-usage-feed`, now ships
+  with the widget (`smith_agents/mods/smith-usage-feed`). Once it is added to
+  the app, each session writes the plan's usage windows after every turn (the
+  window's name, the percentage used, and when it resets) to one file, and the
+  widget reads that file. The mod reads no conversation text and no sign-in,
+  and makes no network request.
+- The two sources are shown together. While the sign-in works, its reading
+  stands. When it fails, the app's reading takes its place and is shown as a
+  current one; a limit the app does not report, such as a model's own weekly
+  limit, keeps its last reading, drawn dim, and the notice names it
+  (`Fable cached 19 Oct 23:12`).
+
+### Changed
+- On a plan with no five hour limit, the header's two fields show the week and
+  the model's own weekly limit, instead of leaving the five hour field empty.
+- The menu bar's `!` is not shown for a failed refresh while the Claude app
+  still supplies a current reading.
+
 ## 1.1.11 — 27 November 2026
 
 ### Fixed
