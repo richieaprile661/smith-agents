@@ -3,6 +3,19 @@
 The one-line installer installs the latest GitHub release, pinned by version
 and checksum. Changes on `master` reach it only when a new version is released.
 
+## 1.1.13 — 29 November 2026
+
+### Fixed
+- Every provider logo stays inside the tucked strip. With DeepSeek Harness as
+  the fourth provider, the first and last logo ran off the top strip, and the
+  first off the side strip, at 125% or 145% display scale and at some widget
+  sizes: the room for the logos was worked out from a rounded pixel size.
+
+### Changed
+- The Claude usage mod can be added to Claude by the repository's name
+  (`claude plugin marketplace add richieaprile661/smith-agents`), with no path
+  into the installed widget.
+
 ## 1.1.12 — 29 November 2026
 
 ### Added
