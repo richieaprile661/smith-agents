@@ -24,7 +24,7 @@ Claude and ChatGPT desktop apps. See what your agents are doing, check account
 usage, and jump back to a session from a small floating widget or a strip at the
 edge of your screen.
 
-[Install](#install) · [Sessions](#a-clear-view-of-every-session) · [Usage](#usage-in-a-field-of-signals) · [Screen edges](#small-at-every-edge) · [Dashboard](#see-where-your-usage-went) · [Codex setup](docs/codex.md) · [Hermes setup](docs/hermes.md)
+[Install](#install) · [Sessions](#a-clear-view-of-every-session) · [Usage](#usage-in-a-field-of-signals) · [Screen edges](#small-at-every-edge) · [Dashboard](#see-where-your-usage-went) · [Codex setup](docs/codex.md) · [Hermes setup](docs/hermes.md) · [DeepSeek setup](docs/deepseek.md)
 
 - **See the work.** Figures, context, and current activity for each session,
   with a Claude session's step list and how long its turn has run.
@@ -110,7 +110,7 @@ the last reading, and the notice says when it was taken (`Cached 19 Oct 23:12`).
 
 DeepSeek Harness has no plan limit: the header shows your account balance, and
 its **Usage** tab shows token totals from the logs the app saved on this
-computer.
+computer. See [DeepSeek Harness setup](docs/deepseek.md).
 
 A Codex account with purchased credits shows the balance too: in the header
 where a plan has no 5-hour window, under the reading in the tucked drawer, on

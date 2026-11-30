@@ -9,8 +9,8 @@ from unittest.mock import Mock, patch
 
 from PIL import ImageDraw
 
-from smith_agents import usage_feed
 from test_core import core, SmithAgentsWidget
+from smith_agents import usage_feed
 
 NOW = 1_800_000_000.0
 HOUR = 3600
@@ -223,6 +223,27 @@ class WidgetTests(unittest.TestCase):
         self.assertEqual(w._usage_notice(None), w.error[1])
         w.error = None
         self.assertIsNone(w._usage_notice(fable))
+
+    def test_the_dashboard_is_handed_the_same_readings_the_widget_shows(self):
+        """With the sign-in lapsed the page had only the kept week, while the
+        widget beside it showed the app's newer one."""
+        from smith_agents.dashboard import account
+        w = self.widget()
+        with self.at(), patch("smith_agents.app.hermes_account.install", return_value=None):
+            claude = w._account_readings()[0]
+            page = account.Readings(w._account_readings).snapshot()["providers"][0]
+        self.assertEqual([(m["key"], m["pct"]) for m in claude["metrics"]], [("weekly", 17.0), ("scoped", 16)])
+        self.assertEqual((claude["observed_at"], claude["error"]), (NOW - 60, None))
+        self.assertEqual([(limit["key"], limit["used"]) for limit in page["limits"]],
+                         [("weekly", 17.0), ("scoped", 16)])
+        self.assertFalse(page["stale"])
+
+    def test_the_dashboard_is_not_handed_a_reading_whose_window_has_reset(self):
+        w = self.widget()
+        w.feed = None
+        with self.at(NOW + 101 * HOUR), patch("smith_agents.app.hermes_account.install", return_value=None):
+            claude = w._account_readings()[0]
+        self.assertEqual((claude["metrics"], claude["error"]), ([], w.error[1]))
 
     def test_a_widget_without_a_feed_shows_what_it_did_before(self):
         w = self.widget()

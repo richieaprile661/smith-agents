@@ -96,6 +96,62 @@ class LaunchLifecycleTests(unittest.TestCase):
         self.assertTrue(any(line.startswith("exit pid=") for line in lines), lines)
         self.assertIs(signal.getsignal(signal.SIGTERM), before)
 
+    def stoppable(self):
+        """A widget that can be told to stop, with what it logs on the way."""
+        import threading
+        widget = app.SmithAgentsWidget.__new__(app.SmithAgentsWidget)
+        widget.demo = False
+        widget.config = dict(core.DEFAULTS)
+        widget.stopping = threading.Event()
+        widget.wake = widget.codex_wake = Mock()
+        widget.tray, widget.root, widget._save_config = Mock(), Mock(), Mock()
+        lines = []
+        for target in (patch.object(app, "log_line", lines.append),
+                       patch("smith_agents.dashboard.shutdown"),
+                       patch.object(app.platform, "launch_argv", return_value=(["python", "-m", "smith_agents"], "/tmp")),
+                       patch.object(app.platform, "relaunch")):
+            target.start()
+            self.addCleanup(target.stop)
+        return widget, lines
+
+    def test_the_log_says_which_of_the_widgets_own_controls_stopped_it(self):
+        """A clean exit used to look the same whether Quit was chosen or a
+        theme or size change restarted the widget, so one that never came
+        back could not be explained."""
+        theme = next(name for name in app.THEMES if name != app.THEME_NAME)
+        size = next(value for value in core.ZOOM_STEPS if abs(value - app.ZOOM) >= 0.01)
+        for act, expected in ((lambda w: w.quit_from_menu(), "stopping: Quit chosen in the menu"),
+                              (lambda w: w.set_theme(theme), "stopping: restarting for a theme change"),
+                              (lambda w: w.set_zoom(size), "stopping: restarting for a size change")):
+            widget, lines = self.stoppable()
+            act(widget)
+            self.assertEqual(lines, [expected])
+            self.assertTrue(widget.stopping.is_set())
+
+    def test_a_stop_that_already_said_why_is_not_given_a_second_reason(self):
+        widget, lines = self.stoppable()
+        widget.quit()                       # the signal handler and the smoke test log their own line
+        self.assertEqual(lines, [])
+        self.assertTrue(widget.stopping.is_set())
+
+    def test_every_quit_item_in_a_menu_reports_itself(self):
+        package = Path(core.SCRIPT_DIR)
+        found = {name: (package / name).read_text(encoding="utf-8") for name in ("platform_darwin.py", "platform_win32.py")}
+        self.assertEqual({name: (source.count(".quit_from_menu"), source.count(".quit)"))
+                          for name, source in found.items()},
+                         {"platform_darwin.py": (1, 0), "platform_win32.py": (2, 0)})
+
+    def test_a_copy_that_finds_one_already_running_says_so_before_leaving(self):
+        """It left without a word, so a restart that lost the race for the
+        lock, and a smoke test that never ran, both looked like nothing happened."""
+        lines = []
+        with patch.object(app.platform, "claim_single_instance", return_value=False), \
+             patch.object(app, "SmithAgentsWidget") as widget, \
+             patch.object(app.core, "log_line", lines.append):
+            self.assertEqual(app.main([]), 0)
+        widget.assert_not_called()
+        self.assertEqual(lines, ["not starting: another copy is already running"])
+
     def test_mutex_lifecycle_and_duplicate_rejection(self):
         handle = 2 ** 40 + 123
         kernel = types.SimpleNamespace(CreateMutexW=Mock(return_value=handle), CloseHandle=Mock())

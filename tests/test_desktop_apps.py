@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from smith_agents import codex_sessions as codex, deepseek_sessions as deepseek
 from test_core import core
+from smith_agents import codex_sessions as codex, deepseek_sessions as deepseek
 
 T0 = 1_795_600_000
 THREAD = "0a1b2c3d-4e5f-7a6b-8c9d-0e1f2a3b4c5d"

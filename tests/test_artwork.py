@@ -2,6 +2,7 @@ import hashlib
 import unittest
 from unittest.mock import patch
 
+import test_core  # the suite's settings, before anything loads the widget
 from smith_agents import artwork, core
 
 

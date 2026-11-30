@@ -23,6 +23,16 @@ from smith_agents.sample_data import demo_payload, demo_stats
 
 
 class CoreTests(unittest.TestCase):
+    def test_a_cached_font_never_serves_another_display_scale(self):
+        """Faces are loaded at the scale's pixel size. Kept by point size alone,
+        whichever scale asked first decided the size for every later one, so a
+        layout test passed or failed by the order the tests ran in."""
+        with patch.multiple(core, SCALE=2.0, ZOOM=1.0):
+            large = core.FONT("book", 37).size, core.MONO("book", 37).size
+        with patch.multiple(core, SCALE=1.0, ZOOM=1.0):
+            small = core.FONT("book", 37).size, core.MONO("book", 37).size
+        self.assertEqual((large, small), ((74, 74), (37, 37)))
+
     def test_figures_keep_their_logical_size_at_retina_density_and_zoom(self):
         for strip in core.FIG:
             for width, height in ((88, 52), (78, 52), (40, 24)):

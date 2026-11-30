@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
+import test_core  # the suite's settings, before anything loads the widget
 from smith_agents import hermes_usage as h, core, tucked
 from smith_agents.app import SmithAgentsWidget
 

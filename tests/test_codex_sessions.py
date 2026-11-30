@@ -8,8 +8,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from smith_agents import codex_sessions as codex, codex_hooks as hooks
 from test_core import core
+from smith_agents import codex_sessions as codex, codex_hooks as hooks
 from smith_agents import tucked
 
 

@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 
 from PIL import ImageDraw
 
+import test_core  # the suite's settings, before anything loads the widget
 from smith_agents import app, app_sessions, core
 
 DAY = 86400

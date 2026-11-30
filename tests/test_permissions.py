@@ -9,8 +9,8 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from smith_agents.permissions import PermissionRelay, answer_permission, endpoint_path, pending_permissions
 from test_core import core
+from smith_agents.permissions import PermissionRelay, answer_permission, endpoint_path, pending_permissions
 
 
 def request(request_id="request-1", tool="Bash", agent=None):

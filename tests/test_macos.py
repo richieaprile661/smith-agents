@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import Mock, patch
 from types import SimpleNamespace
 
+import test_core  # the suite's settings, before anything loads the widget
 if sys.platform == "darwin":
     from smith_agents import platform_darwin as mac
 else:

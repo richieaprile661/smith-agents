@@ -10,8 +10,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from smith_agents import codex_usage as usage, tucked
 from test_core import core, SmithAgentsWidget
+from smith_agents import codex_usage as usage, tucked
 
 
 def limits():

@@ -9,10 +9,10 @@ from types import SimpleNamespace
 from unittest.mock import patch
 import psutil
 
+from test_core import core
 from smith_agents.activity import Activity, ClaudeTranscript, current_tools, apply_activity, merge_activity, visible_helpers
 from smith_agents.claude_activity import TaskStream, capture_status, read
 from smith_agents import codex_hooks, codex_sessions
-from test_core import core
 from test_codex_sessions import transcript, record, event
 
 

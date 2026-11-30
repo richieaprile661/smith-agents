@@ -12,6 +12,7 @@ import unittest
 import zipapp
 from unittest.mock import patch
 
+import test_core  # the suite's settings, before anything loads the widget
 from smith_agents.context_bridge import read_capacity
 from smith_agents.vscode_context import CapacityStream, input_chunks, input_lines
 from tools.configure_vscode_context import configure, KEY

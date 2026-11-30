@@ -5,6 +5,7 @@ import re
 import unittest
 from zipfile import ZipFile
 
+import test_core  # the suite's settings, before anything loads the widget
 from smith_agents import __version__
 
 ROOT = Path(__file__).resolve().parent.parent

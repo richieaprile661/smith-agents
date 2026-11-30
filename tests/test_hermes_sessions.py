@@ -9,8 +9,8 @@ import threading
 import unittest
 from unittest.mock import Mock, patch
 
-from smith_agents import hermes_sessions as hermes
 from test_core import core
+from smith_agents import hermes_sessions as hermes
 from smith_agents import tucked
 from smith_agents.app import SmithAgentsWidget
 

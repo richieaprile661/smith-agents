@@ -17,7 +17,7 @@ import time
 from types import SimpleNamespace
 from .session_windows import (HOSTED_PROVIDERS, WindowTargets, claude_desktop_session_url,
                               codex_desktop_thread_url, desktop_app_url, title_matches_project)
-from . import macos_windows
+from . import macos_windows, process_args
 from .branding import APP_NAME, config_override
 
 RASTER_SCALE = 2.0  # render in Retina pixels; all native geometry uses points
@@ -120,7 +120,7 @@ def terminate_agent(agent):
             return False
         if process.uids().real != os.getuid():
             return False
-        command = process.cmdline()
+        command = process_args.cmdline(process)
         if not any("claude" in Path(arg).name.lower() or "/@anthropic-ai/claude-code/" in arg
                    for arg in command[:3]):
             return False
@@ -990,7 +990,7 @@ class MacTray:
             item(menu, "Set up window controls…", lambda: w.setup_window_controls(force=True))
         item(menu, "About usage limits", lambda: webbrowser.open(c.USAGE_HELP_URL))
         menu.addItem_(A.NSMenuItem.separatorItem())
-        item(menu, "Quit", w.quit)
+        item(menu, "Quit", w.quit_from_menu)
 
     def stop(self):
         import AppKit as A

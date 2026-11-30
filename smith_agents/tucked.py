@@ -1,5 +1,7 @@
 """Compact edge strip and one selected agent panel, using shared controls."""
 from dataclasses import dataclass
+from datetime import datetime
+import time
 
 from PIL import Image, ImageDraw
 
@@ -84,6 +86,17 @@ def _usage_height(horizontal, notice, credits=None):
     return c.px((66 if horizontal else 144) + (14 if notice else 0) + (14 if credits else 0))
 
 
+def _kept_caption(metric, font, room):
+    """Under a reading that is no longer being refreshed: when it was taken,
+    as the full widget's notice says it. A narrow strip keeps the day and
+    drops the word, because the day is what tells an old number apart."""
+    taken = metric.get('read_at')
+    if not taken:
+        return 'Last reading'
+    stamp = c.reading_stamp(datetime.fromtimestamp(taken), datetime.fromtimestamp(time.time()))
+    return 'Cached ' + stamp if c.text_w('Cached ' + stamp, font) <= room else stamp
+
+
 def _usage_drawer(metrics, front, mode, provider, notice, width=RAIL_W, horizontal=False, usage_data=None):
     """Drawer content; the strip supplies its shared border and shadow."""
     credits = _credits(provider, usage_data, horizontal)
@@ -133,7 +146,8 @@ def _usage_drawer(metrics, front, mode, provider, notice, width=RAIL_W, horizont
                  or not usage_data.get('text') else c._ink(78))
         footer -= c.px(14)
     if notice:
-        text = 'Not connected yet' if provider == 'hermes' else 'Last reading' if metric else 'Try again later'
+        text = ('Not connected yet' if provider == 'hermes' else
+                _kept_caption(metric, font, width-c.px(8)) if metric else 'Try again later')
         pen.text(((width-c.text_w(text, font))//2, footer), text, font=font, fill=c._ink(62))
     boxes = [('peek-usage-close', width-c.px(24), 0, width, c.px(24)-1, None)]
     if len(metrics) > 1:

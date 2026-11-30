@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from PIL import ImageChops
+import test_core  # the suite's settings, before anything loads the widget
 from smith_agents import artwork, core, figure_actions as motion, figure_motion, scooter_motion
 
 

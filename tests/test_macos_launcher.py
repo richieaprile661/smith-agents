@@ -8,6 +8,7 @@ import time
 import tempfile
 import unittest
 
+import test_core  # the suite's settings, before anything loads the widget
 from smith_agents.macos_launcher import create_launcher, MARKER
 
 

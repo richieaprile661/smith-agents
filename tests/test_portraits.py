@@ -9,6 +9,7 @@ import unittest
 
 from PIL import Image, ImageChops
 
+import test_core  # the suite's settings, before anything loads the widget
 from smith_agents import portraits
 
 ROOT = Path(__file__).resolve().parents[1]

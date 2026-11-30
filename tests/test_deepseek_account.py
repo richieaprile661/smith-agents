@@ -10,9 +10,9 @@ import urllib.error
 
 from PIL import ImageDraw
 
+from test_core import core
 from smith_agents import deepseek_account as account, deepseek_usage as usage, hermes_usage_ui as ui
 from smith_agents.app import SmithAgentsWidget
-from test_core import core
 from test_deepseek_usage import log
 from test_desktop_apps import T0
 

@@ -2,6 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+import test_core  # the suite's settings, before anything loads the widget
 from smith_agents import core, tucked, codex_usage, figure_actions as motion
 from smith_agents.app import SmithAgentsWidget
 
@@ -70,6 +71,29 @@ class TuckedTests(unittest.TestCase):
                 tucked._usage_drawer(rows, rows[0] if rows else None, mode, 'codex', notice)
             for text in expected:
                 self.assertIn(text, texts)
+
+    def test_usage_drawer_says_when_a_kept_claude_reading_was_taken(self):
+        """"Last reading" alone made a number from yesterday look like one from a minute ago."""
+        from datetime import datetime
+        from PIL import ImageDraw
+        taken = datetime(2026, 11, 29, 20, 6)
+        week = {'key': 'weekly', 'label': 'week', 'detail': 'Week · all', 'pct': 17.0, 'severity': 'normal',
+                'resets_at': None, 'active': False, 'read_at': taken.timestamp()}
+        original = ImageDraw.ImageDraw.text
+        for now, shape, expected in (
+                (datetime(2026, 11, 29, 23, 0), {}, 'Cached 20:06'),
+                # the upright strip is too narrow for the word and the day: the day wins
+                (datetime(2026, 11, 30, 9, 0), {}, '29 Nov 20:06'),
+                (datetime(2026, 11, 30, 9, 0), {'width': core.px(300), 'horizontal': True}, 'Cached 29 Nov 20:06')):
+            texts = []
+            def record(pen, xy, text, *args, **kwargs):
+                texts.append(text)
+                return original(pen, xy, text, *args, **kwargs)
+            with patch.object(ImageDraw.ImageDraw, 'text', record), \
+                 patch.object(tucked.time, 'time', return_value=now.timestamp()):
+                tucked._usage_drawer([week], None, 'worst', 'claude', 'Run Claude Code and sign in.', **shape)
+            self.assertIn(expected, texts)
+            self.assertNotIn('Last reading', texts)
 
     def render(self, rows, **kwargs):
         return tucked.render(rows, [], None, 0, figure_elapsed=lambda a: 4, **kwargs)

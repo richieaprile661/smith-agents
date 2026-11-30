@@ -8,9 +8,9 @@ from unittest.mock import Mock, patch
 
 from PIL import ImageDraw
 
+from test_core import core
 from smith_agents import deepseek_sessions as sessions, deepseek_usage as usage, hermes_usage, tucked
 from smith_agents.app import SmithAgentsWidget
-from test_core import core
 from test_desktop_apps import T0, SESSION, asked, event, header, said
 
 OTHER = "session-2b3c4d5e-6f70-4812-9a3b-4c5d6e7f8091"

@@ -14,6 +14,8 @@ import sqlite3
 import sys
 import time
 
+from . import process_args
+
 
 def home():
     """Where Hermes keeps its state, found the way Hermes finds it: HERMES_HOME,
@@ -93,7 +95,7 @@ def owner(entry):
     try:
         process = psutil.Process(pid)
         created = process.create_time()
-        if abs(created - started) > .01 or not _hermes_command(process.exe(), process.cmdline()):
+        if abs(created - started) > .01 or not _hermes_command(process.exe(), process_args.cmdline(process)):
             return None
         try:
             cwd = process.cwd()

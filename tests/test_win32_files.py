@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+import test_core  # the suite's settings, before anything loads the widget
 from smith_agents import codex_sessions
 
 ROOT = Path(__file__).resolve().parent.parent

@@ -2,6 +2,8 @@
 import sys
 import unittest
 
+import test_core  # the suite's settings, before anything loads the widget
+
 
 @unittest.skipUnless(sys.platform == "win32", "Windows dialog")
 class WindowsPermissionDialogTests(unittest.TestCase):

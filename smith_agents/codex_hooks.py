@@ -16,8 +16,10 @@ import tempfile
 import time
 
 try:
+    from . import process_args
     from .activity import Activity, plain
 except ImportError:  # Installed hook also runs this file directly.
+    import process_args
     from activity import Activity, plain
 
 EVENTS = ("SessionStart", "SessionEnd", "UserPromptSubmit", "PreToolUse",
@@ -169,7 +171,7 @@ def owner_process():
         for process in psutil.Process().parents():
             if Path(process.exe()).name.lower() in ("codex", "codex.exe"):
                 return {"pid": process.pid, "created": process.create_time(),
-                        "server": "app-server" in process.cmdline()}
+                        "server": "app-server" in process_args.cmdline(process)}
     except psutil.Error:
         pass
     return None

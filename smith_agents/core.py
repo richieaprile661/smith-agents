@@ -354,8 +354,9 @@ _FONT_CACHE = {}
 
 def FONT(weight, size):
     """A face at one weight and size. Loading a variable font means reading the
-    file and naming an instance, so the panel's dozen faces are built once."""
-    key = (weight, size)
+    file and naming an instance, so the panel's dozen faces are built once.
+    A face is built at the scale's pixel size, so that is what it is kept by."""
+    key = (weight, px(size))
     hit = _FONT_CACHE.get(key)
     if hit is None:
         spec = T["font"]
@@ -1792,7 +1793,7 @@ def state_colour(state):
 def MONO(weight, size):
     """The handoff sets commands, timers, percentages and transcripts in Fira
     Code in all three themes; only Matrix already has it as its body face."""
-    key = ("mono", weight, size)
+    key = ("mono", weight, px(size))
     hit = _FONT_CACHE.get(key)
     if hit is None:
         names = {"book": ("Regular",), "semi": ("SemiBold", "Medium"),

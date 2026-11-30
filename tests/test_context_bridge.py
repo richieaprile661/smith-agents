@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 
+import test_core  # the suite's settings, before anything loads the widget
 from smith_agents.context_bridge import atomic_json, capture, read_capacity
 from tools.configure_context import configure
 

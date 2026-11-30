@@ -293,6 +293,15 @@ class SmithAgentsWidget:
             if stats is not None:
                 self.stats = stats
 
+    def _note_poll(self, source, fault):
+        """Log one line when a poll starts failing, fails differently or
+        recovers; never one a round. ``fault`` is None while it works."""
+        faults = self.__dict__.setdefault("_poll_faults", {})
+        if faults.get(source) == fault:
+            return
+        faults[source] = fault
+        log_line("%s: %s" % (source, fault or "working again"))
+
     def _poll_loop(self):
         backoff = 0
         self._scan_local()
@@ -315,9 +324,11 @@ class SmithAgentsWidget:
                 save_cache(payload, plan)
                 allowance_log.record("Claude", metrics)
                 backoff = 0
+                self._note_poll("Claude usage", None)
             except UsageError as exc:
                 with self.lock:
                     self.error = (exc.kind, str(exc))
+                self._note_poll("Claude usage", "%s: %s" % (exc.kind, exc))
                 if exc.kind == "ratelimit":
                     # 120, 240, 480 ... The endpoint sends Retry-After: 0, which is
                     # useless, and the real penalty outlasts a minute, so start high.
@@ -328,6 +339,8 @@ class SmithAgentsWidget:
             except Exception as exc:  # never let the poller die
                 with self.lock:
                     self.error = ("other", str(exc))
+                # Its text is not ours to vouch for, so the log gets the type alone.
+                self._note_poll("Claude usage", "other: " + type(exc).__name__)
                 backoff = 0
             self._scan_local()
             # Jitter keeps the poll off Claude Code's own /usage cadence.
@@ -384,10 +397,15 @@ class SmithAgentsWidget:
                     atomic_json(Path(CONFIG_DIR) / "codex-usage.json", cached)
                 except OSError:
                     pass  # A cache-write failure does not invalidate a live reading.
+                usage, stats = cached["usage_error"], cached["stats_error"]
+                faults = ([usage] if usage else []) + (["statistics: " + stats] if stats and stats != usage else [])
+                self._note_poll("Codex usage", "; ".join(faults) or None)
             except Exception as error:
-                message = str(error) if isinstance(error, codex_usage.Unavailable) else "Codex usage unavailable"
+                known = isinstance(error, codex_usage.Unavailable)
+                message = str(error) if known else "Codex usage unavailable"
                 with self.lock:
                     self.codex_data.update(usage_error=message, stats_error=message)
+                self._note_poll("Codex usage", message if known else "%s (%s)" % (message, type(error).__name__))
             self.codex_wake.wait(max(60, self.config["interval"]))
             self.codex_wake.clear()
 
@@ -400,10 +418,13 @@ class SmithAgentsWidget:
                 result = source.fetch()
                 with self.lock:
                     setattr(self, owner + '_data', result)
+                self._note_poll(label + ' usage', None)
             except Exception as exc:
-                message = str(exc) if isinstance(exc, source.Unavailable) else label + ' usage unavailable'
+                known = isinstance(exc, source.Unavailable)
+                message = str(exc) if known else label + ' usage unavailable'
                 with self.lock:
                     getattr(self, owner + '_data')['error'] = message
+                self._note_poll(label + ' usage', message if known else '%s (%s)' % (message, type(exc).__name__))
             wake.wait(30)
             wake.clear()
 
@@ -419,10 +440,13 @@ class SmithAgentsWidget:
                 with self.lock:
                     setattr(self, owner + '_account', {'reading': reading, 'spend': spend,
                                                        'updated': time.time(), 'error': None})
+                self._note_poll(label, None)
             except Exception as exc:
-                message = str(exc) if isinstance(exc, source.Unavailable) else label + ' unavailable'
+                known = isinstance(exc, source.Unavailable)
+                message = str(exc) if known else label + ' unavailable'
                 with self.lock:
                     setattr(self, owner + '_account', dict(getattr(self, owner + '_account'), error=message))
+                self._note_poll(label, message if known else '%s (%s)' % (message, type(exc).__name__))
             if self.stopping.wait(120):
                 break
 
@@ -880,9 +904,11 @@ class SmithAgentsWidget:
         running: it reports these, including how stale they are.
         """
         with self.lock:
-            metrics = list(self.metrics)
+            # The same readings the widget draws: the sign-in's and the Claude
+            # app's merged, without any whose window has since reset.
+            metrics = self._claude_readings()
             error = self.error
-            claude_at = self.updated_at.timestamp() if self.updated_at else 0
+            claude_at = max((metric.get("read_at") or 0 for metric in metrics), default=0)
             codex = dict(self.codex_data)
             hermes = dict(getattr(self, 'hermes_account', {}))
             today = getattr(self, 'hermes_data', {}).get('today_cost')
@@ -986,7 +1012,7 @@ class SmithAgentsWidget:
             return
         self.config["theme"] = name
         self._save_config()
-        self.relaunch()
+        self.relaunch("a theme change")
 
     def set_zoom(self, value):
         """Like the theme, every size is baked in at import, so changing it
@@ -995,9 +1021,9 @@ class SmithAgentsWidget:
             return
         self.config["zoom"] = value
         self._save_config()
-        self.relaunch()
+        self.relaunch("a size change")
 
-    def relaunch(self):
+    def relaunch(self, why=None):
         argv, cwd = platform.launch_argv()
         if self.demo:
             argv.append("--demo")
@@ -1007,7 +1033,7 @@ class SmithAgentsWidget:
             platform.relaunch(argv, cwd)
         except OSError:
             return
-        self.quit()
+        self.quit(reason="restarting for " + why if why else None)
 
     def set_opacity(self, value):
         self.config["opacity"] = value
@@ -1029,7 +1055,15 @@ class SmithAgentsWidget:
             platform.show_error("Could not change automatic startup. Please try again.")
 
 
-    def quit(self, *_args):
+    def quit_from_menu(self, *_args):
+        self.quit(reason="Quit chosen in the menu")
+
+    def quit(self, *_args, reason=None):
+        """Stop the widget. ``reason`` goes to the log, so a clean exit can be
+        told apart afterwards: Quit, or a restart for a new theme or size. A
+        signal and the smoke test log their own line before calling this."""
+        if reason:
+            log_line("stopping: " + reason)
         self.stopping.set()
         try:
             from . import dashboard
@@ -1148,10 +1182,11 @@ class SmithAgentsWidget:
         if self.config["demo_figures"]:
             if now - self._agents_scan <= 1.0:
                 return
-            self.agents = demo_agents(all_figures=True)
             if self.demo:
-                from .sample_data import demo_hermes_agent
-                self.agents.append(demo_hermes_agent())
+                from .sample_data import demo_idle, demo_sessions
+                self.agents, self.idle = demo_sessions(), demo_idle()
+            else:
+                self.agents = demo_agents(all_figures=True)
             self._agents_scan = now
             return
         with self.lock:
@@ -1504,6 +1539,9 @@ def main(argv=None):
     parser.add_argument("--smoke-test", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if not platform.claim_single_instance(wait=4.0):
+        # Said out loud: a restart that lost the race for the lock, or a second
+        # copy opened beside a live widget, otherwise looks like nothing happened.
+        core.log_line("not starting: another copy is already running")
         return 0
     core.log_line("start pid=%d python=%s platform=%s" % (os.getpid(), sys.version.split()[0], sys.platform))
     fault_log = None

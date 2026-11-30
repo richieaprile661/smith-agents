@@ -4,6 +4,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+import test_core  # the suite's settings, before anything loads the widget
 from smith_agents import app, core
 if sys.platform == 'win32':
     from smith_agents import platform_win32 as win

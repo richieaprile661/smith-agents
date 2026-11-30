@@ -15,6 +15,7 @@ import sqlite3
 import sys
 import time
 
+from . import process_args
 from .activity import Activity, output, apply_activity, merge_activity
 
 
@@ -255,7 +256,7 @@ def processes():
                 files = []  # Hooks can still identify this process on Windows.
                 files_known = False
             result.append({"pid": process.pid, "created": process.create_time(),
-                           "server": "app-server" in process.cmdline(), "files": files,
+                           "server": "app-server" in process_args.cmdline(process), "files": files,
                            "files_known": files_known})
         except psutil.Error:
             continue

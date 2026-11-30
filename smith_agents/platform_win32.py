@@ -800,7 +800,7 @@ def build_tray(self):
                          lambda *_a: webbrowser.open(USAGE_HELP_URL)),
         pystray.MenuItem("Connect Codex status…", ui(self.connect_codex)),
         pystray.Menu.SEPARATOR,
-        pystray.MenuItem("Quit", ui(self.quit)),
+        pystray.MenuItem("Quit", ui(self.quit_from_menu)),
     )
     return pystray.Icon("smith-agents", render_tray(), APP_NAME, menu)
 
@@ -843,7 +843,7 @@ def build_context_menu(self):
         tuck_menu.add_command(label=edge.title(), command=lambda edge=edge: self.set_tuck(True, side=edge))
     menu.add_cascade(label="Tuck position", menu=tuck_menu)
     menu.add_command(label="Hide console", command=self.toggle_bar)
-    menu.add_command(label="Quit", command=self.quit)
+    menu.add_command(label="Quit", command=self.quit_from_menu)
     return menu
 
 def popup_menu(widget, event):
