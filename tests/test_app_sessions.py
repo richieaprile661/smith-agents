@@ -143,7 +143,7 @@ class PanelTests(unittest.TestCase):
         return [call.args[1] for call in pen.text.call_args_list], boxes, pen, draw
 
     def test_closed_panel_is_one_line_and_open_lists_what_to_close(self):
-        for scale in (1, 2):
+        for scale in test_core.layout_scales():
             with patch.object(core, "SCALE", scale), self.subTest(scale=scale):
                 idle = summary(extra=4)
                 texts, boxes, _, _ = self.draw(idle, False)

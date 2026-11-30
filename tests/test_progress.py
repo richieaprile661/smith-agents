@@ -179,7 +179,7 @@ class RowTests(unittest.TestCase):
         plain = self.row()
         listed = self.row(steps=steps(("Read the flow", "completed"), ("Fix tax rounding", "in_progress"),
                                       ("Run the tests", "pending")), turn_started=1000, turn_ended=None)
-        for scale in (1, 2):
+        for scale in test_core.layout_scales():
             with patch.object(core, "SCALE", scale):
                 for open_ in (False, True):
                     with self.subTest(scale=scale, open_=open_):

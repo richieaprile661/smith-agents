@@ -22,6 +22,14 @@ from smith_agents.app import SmithAgentsWidget
 from smith_agents.sample_data import demo_payload, demo_stats
 
 
+def layout_scales():
+    """The display scales a layout test may switch the widget to. Widths such
+    as ``CONSOLE_W`` are worked out once, at the scale the widget loaded at, so
+    text set at a larger scale than that cannot fit them. Scale 2 is drawn only
+    where the widget loaded at 2 (a Mac); a Windows machine at 100% draws 1."""
+    return [scale for scale in (1, 2) if scale <= core.SCALE]
+
+
 class CoreTests(unittest.TestCase):
     def test_a_cached_font_never_serves_another_display_scale(self):
         """Faces are loaded at the scale's pixel size. Kept by point size alone,

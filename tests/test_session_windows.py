@@ -99,7 +99,7 @@ class SessionWindowTests(unittest.TestCase):
 
     def test_role_and_window_labels_are_in_details_without_hiding_activity(self):
         from PIL import ImageDraw
-        for scale in (1, 2):
+        for scale in test_core.layout_scales():
             with patch.object(core, 'SCALE', scale):
                 for sub in (False, True):
                     for state in ('front', 'background', 'hidden', 'unknown'):
