@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "smith-agents"
-version = "1.1.13"
+version = "1.1.14"
 description = "Smith Agents: a floating Windows and macOS console for Claude Code, Codex, and Hermes"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -48,4 +48,4 @@ packages = ["smith_agents", "claude_widget"]
 # are picked up with it - no force-include, which would add them twice.
 
 [tool.hatch.build.targets.sdist]
-include = ["smith_agents", "claude_widget", "README.md", "LICENSE", "LICENSE-FONTS", "run.cmd", "run.command", "install.sh", "install.ps1", "tools", "tests", "docs/macos.md", "docs/windows.md", "docs/codex.md", "docs/hermes.md", "docs/development.md", "docs/images"]
+include = ["smith_agents", "claude_widget", "README.md", "LICENSE", "LICENSE-FONTS", "run.cmd", "run.command", "install.sh", "install.ps1", "tools", "tests", "docs/macos.md", "docs/windows.md", "docs/codex.md", "docs/hermes.md", "docs/deepseek.md", "docs/development.md", "docs/images"]

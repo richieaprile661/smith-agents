@@ -10,8 +10,8 @@
     $smithInstallDir = $env:SMITH_AGENTS_INSTALL_DIR
     if (-not $smithInstallDir) { $smithInstallDir = Join-Path $env:LOCALAPPDATA "Smith Agents" }
     # Install the published release, not master: the wheel is pinned by version and checksum.
-    $smithVersion = "1.1.13"
-    $smithSha256 = "ef2fa98c4a24fafb360ed52e522544ea55cdce01b9b86d6b4b7ff93f38326464"
+    $smithVersion = "1.1.14"
+    $smithSha256 = "d53a6d6e72dc86e1cb21fb99f3e9ea22c2a398fe559699f82c80b326d347e7c2"
     $smithWheel = "smith_agents-$smithVersion-py3-none-any.whl"
     New-Item -ItemType Directory -Path $smithInstallDir -Force | Out-Null
     $smithPackage = $env:SMITH_AGENTS_PACKAGE

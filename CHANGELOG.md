@@ -3,6 +3,38 @@
 The one-line installer installs the latest GitHub release, pinned by version
 and checksum. Changes on `master` reach it only when a new version is released.
 
+## 1.1.14 — 30 November 2026
+
+### Fixed
+- A usage or balance read that fails now leaves a line in `widget.log`. Each
+  source (Claude, Codex, Hermes, DeepSeek, and both account balances) writes
+  one line when its reads start failing, one when the reason changes, and one
+  when they work again (`Claude usage: working again`), never one per round.
+  An unexpected error is recorded by its type only, never its text.
+- On macOS the log no longer fills with `Codex session scan: SystemError`. The
+  newest psutil release raises that error when a process exits while its
+  arguments are being read; the widget now treats it as a process it can't
+  read, as it does any other.
+- The tucked drawer says when a kept Claude reading was taken (`Cached 20:06`,
+  or the day and time for an older one), where it used to show the figure with
+  no sign of its age.
+- The dashboard's **Plan usage** page shows the same Claude readings as the
+  widget: the sign-in's and the Claude app's together, without readings whose
+  window has already reset. It used to show the sign-in's alone.
+
+### Added
+- `widget.log` says why the widget stopped: Quit chosen in the menu, a restart
+  for a theme change, or a restart for a size change. A copy that doesn't start
+  because another is already running says so too.
+- `--demo` shows a session's step list, its turn clock, and the Open sessions
+  panel. The sample open sessions have no link into the real Claude app.
+- A [DeepSeek Harness setup page](docs/deepseek.md).
+
+### Changed
+- [docs/windows.md](docs/windows.md) is now a full guide to the widget on
+  Windows (install, menus, connecting Claude, local files, verifying), with the
+  VS Code bridge as one section of it.
+
 ## 1.1.13 — 29 November 2026
 
 ### Fixed
