@@ -796,6 +796,8 @@ def build_tray(self):
         pystray.Menu.SEPARATOR,
         pystray.MenuItem("Start with Windows", ui(self.toggle_autostart),
                          checked=lambda _i: autostart_enabled()),
+        pystray.MenuItem("Keep Claude sign-in fresh", ui(self.toggle_renew_sign_in),
+                         checked=lambda _i: bool(self.config.get("renew_sign_in"))),
         pystray.MenuItem("About usage limits",
                          lambda *_a: webbrowser.open(USAGE_HELP_URL)),
         pystray.MenuItem("Connect Codex status…", ui(self.connect_codex)),
@@ -811,6 +813,7 @@ def build_context_menu(self):
     from .core import APP_NAME, DOCKS, ZOOM, ZOOM_STEPS, THEMES, THEME_NAME, USAGE_HELP_URL, render_tray
     menu = tk.Menu(self.root, tearoff=0)
     self._demo_var = tk.BooleanVar(value=self.config["demo_figures"])
+    self._renew_var = tk.BooleanVar(value=bool(self.config.get("renew_sign_in")))
     menu.add_command(label="Refresh now", command=self.refresh_now)
     menu.add_command(label="Open dashboard", command=self.open_dashboard)
     menu.add_command(label="Connect Codex status…", command=self.connect_codex)
@@ -836,6 +839,8 @@ def build_context_menu(self):
     menu.add_cascade(label="Size", menu=zoom_menu)
     menu.add_checkbutton(label="Demo figures", command=self.toggle_demo,
                          variable=self._demo_var)
+    menu.add_checkbutton(label="Keep Claude sign-in fresh", command=self.toggle_renew_sign_in,
+                         variable=self._renew_var)
     menu.add_separator()
     menu.add_command(label="Tuck to edge", command=lambda: self.set_tuck(True))
     tuck_menu = tk.Menu(menu, tearoff=0)

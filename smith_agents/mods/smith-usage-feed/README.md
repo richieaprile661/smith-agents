@@ -18,7 +18,8 @@ times.
 
 A model's own weekly limit (for example the Fable limit) and extra-usage
 credits are not reported to sessions. The widget shows those only while Claude
-Code is signed in on the same computer.
+Code is signed in on the same computer. The widget's **Keep Claude sign-in
+fresh** switch keeps that sign-in from lapsing.
 
 ## Install
 

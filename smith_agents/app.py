@@ -12,7 +12,7 @@ import time
 import traceback
 from datetime import datetime
 from . import core, allowance_log, artwork, figure_actions, portraits, tucked, codex_usage, hermes_usage, hermes_account
-from . import deepseek_account, deepseek_usage, usage_feed
+from . import deepseek_account, deepseek_usage, sign_in_renewal, usage_feed
 from .runtime import backend
 from .permissions import answer_permission
 from .core import (
@@ -302,6 +302,20 @@ class SmithAgentsWidget:
         faults[source] = fault
         log_line("%s: %s" % (source, fault or "working again"))
 
+    def _renew_sign_in(self):
+        """Have Claude Code renew the sign-in the usage endpoint turned down,
+        where that is switched on, once an hour at most. True when Claude
+        Code ran and ended well; the next read shows whether it helped."""
+        if not self.config.get("renew_sign_in"):
+            return False
+        now = time.time()
+        if now - self.__dict__.get("_renewal_at", 0) < sign_in_renewal.GAP_S:
+            return False
+        self._renewal_at = now
+        outcome = sign_in_renewal.renew(core.RENEWAL_DIR)
+        log_line("Claude sign-in: " + sign_in_renewal.SAID[outcome])
+        return outcome == "ran"
+
     def _poll_loop(self):
         backoff = 0
         self._scan_local()
@@ -326,6 +340,8 @@ class SmithAgentsWidget:
                 backoff = 0
                 self._note_poll("Claude usage", None)
             except UsageError as exc:
+                if exc.rejected and self._renew_sign_in():
+                    continue    # Claude Code has renewed its sign-in: read with it now.
                 with self.lock:
                     self.error = (exc.kind, str(exc))
                 self._note_poll("Claude usage", "%s: %s" % (exc.kind, exc))
@@ -1046,6 +1062,16 @@ class SmithAgentsWidget:
         else:
             self.root.withdraw()
         self._save_config()
+
+    def toggle_renew_sign_in(self, *_args):
+        """Switch whether Claude Code is run to renew its sign-in when it has
+        lapsed. Switched on, usage is read now, not at the next round."""
+        self.config["renew_sign_in"] = not self.config.get("renew_sign_in")
+        if hasattr(self, "_renew_var"):
+            self._renew_var.set(self.config["renew_sign_in"])
+        self._save_config()
+        if self.config["renew_sign_in"]:
+            self.wake.set()
 
     def toggle_autostart(self):
         try:

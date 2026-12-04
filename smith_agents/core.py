@@ -23,6 +23,7 @@ from .runtime import backend
 from .context_bridge import read_capacity
 from .permissions import pending_permissions
 from .session_windows import HOSTED_PROVIDERS
+from .sign_in_renewal import FOLDER as _RENEWAL_FOLDER
 
 platform = backend()
 _DPI, SCALE = platform.display_scale()
@@ -41,6 +42,8 @@ CONFIG_DIR = config_override() or platform.config_dir()
 CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
 LOG_PATH = os.path.join(CONFIG_DIR, "widget.log")
 CACHE_PATH = os.path.join(CONFIG_DIR, "last-usage.json")
+# Where Claude Code runs when it is asked to renew its sign-in (sign_in_renewal).
+RENEWAL_DIR = os.path.join(CONFIG_DIR, _RENEWAL_FOLDER)
 
 DEFAULTS = {
     "dock": "top-right",
@@ -65,6 +68,9 @@ DEFAULTS = {
     # do not say which one is meant.
     "dashboard_project": None,
     "demo_figures": False,
+    # Let Claude Code renew its sign-in when the usage endpoint turns it down.
+    # Each renewal is one short message on the plan, so it is asked for.
+    "renew_sign_in": False,
     # session ids whose closed row you have cleared away by hand
     "dismissed": [],
 }
@@ -453,10 +459,12 @@ def ascent(font):
 class UsageError(Exception):
     """Fetching usage failed. ``kind`` drives what the chip shows."""
 
-    def __init__(self, kind, message, retry_after=0):
+    def __init__(self, kind, message, retry_after=0, rejected=False):
         super().__init__(message)
         self.kind = kind            # "auth" | "ratelimit" | "network" | "other"
         self.retry_after = retry_after
+        # A sign-in that exists and was turned down: one Claude Code can renew.
+        self.rejected = rejected
 
 
 def read_oauth():
@@ -488,7 +496,8 @@ def fetch_usage():
             return json.load(response), oauth
     except urllib.error.HTTPError as exc:
         if exc.code in (401, 403):
-            raise UsageError("auth", "token rejected (%s) - run claude to refresh" % exc.code)
+            raise UsageError("auth", "token rejected (%s) - run claude to refresh" % exc.code,
+                             rejected=True)
         if exc.code == 429:
             # The endpoint is shared with Claude Code's own /usage polling and is
             # rate limited tightly. Back off rather than hammering it.
@@ -911,6 +920,13 @@ def _last_stop_reason(path):
     return reason
 
 
+def _same_folder(one, other):
+    """Whether two paths name one folder, however each was spelled."""
+    def plain(path):
+        return os.path.normcase(os.path.realpath(path))
+    return plain(one) == plain(other)
+
+
 def _list_claude_agents(idle_after=AGENT_IDLE_S):
     """Every Claude Code session with a file in ~/.claude/sessions.
 
@@ -939,6 +955,8 @@ def _list_claude_agents(idle_after=AGENT_IDLE_S):
         except (TypeError, ValueError):
             started = 0
         cwd = data.get("cwd") or ""
+        if cwd and _same_folder(cwd, RENEWAL_DIR):
+            continue    # The widget's own two-second run of Claude Code, not a session of yours.
         session_id = data.get("sessionId") or ""
         path = _agent_transcript(cwd, session_id) if cwd and session_id else None
         reason = _last_stop_reason(path) if path else None

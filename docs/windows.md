@@ -65,7 +65,8 @@ widget uses that login:
 - It reads `.credentials.json` in Claude's folder, `%USERPROFILE%\.claude` by
   default.
 - The widget never refreshes or changes Claude's credentials. If your login
-  expires, renew it in Claude Code.
+  expires, renew it in Claude Code, or let Claude Code renew it by itself with
+  [Keep Claude sign-in fresh](#keep-claude-sign-in-fresh).
 - The widget respects `CLAUDE_CONFIG_DIR` for transcripts, session files, and
   credentials.
 
@@ -76,15 +77,46 @@ systems: see [Connect Claude usage](../README.md#connect-claude-usage).
 Codex, Hermes Agent, and DeepSeek Harness need no sign-in step here. See
 [Codex](codex.md), [Hermes](hermes.md), and [DeepSeek Harness](deepseek.md).
 
+### Keep Claude sign-in fresh
+
+Turn on **Keep Claude sign-in fresh** in the menu if you rarely run Claude Code
+in a terminal. It is off by default.
+
+With it on, when the usage endpoint turns the login down, the widget runs
+Claude Code once in the background, and Claude Code renews its own login. The
+widget reads usage again as soon as that run ends.
+
+- The run is one short message to the smallest model, with no tools, no MCP
+  servers, and nothing saved. It counts against your plan like any other
+  message.
+- It happens at most once an hour, and only for a login the endpoint turned
+  down, never because of a network fault or a rate limit.
+- Variables that name an API key or another route (`ANTHROPIC_…`, `CLAUDE…`)
+  are left out of the run, so it uses Claude Code's saved login and is never
+  billed to a key.
+- The widget still never reads, changes, or stores the login. It starts Claude
+  Code and learns only whether it ended well; nothing Claude Code prints is
+  kept.
+- The run doesn't appear as a session in the widget.
+- Claude Code is looked for on the widget's `PATH` as `claude.exe`, then in
+  `%USERPROFILE%\.local\bin`. An npm `claude.cmd` shim isn't used: it needs a
+  shell.
+
+`widget.log` records each attempt as a line beginning `Claude sign-in:`. If it
+says Claude Code could not renew the login, sign in again: run `claude`, then
+`/login`.
+
 ## Use the widget
 
 You can control the widget in the following ways:
 
 - Right-click the tray icon for the full menu: **Refresh now**,
   **Open dashboard**, **Show console**, tucking, **Dock**, **Opacity**, **Size**,
-  **Theme**, **Start with Windows**, **Connect Codex status…**, and **Quit**.
+  **Theme**, **Start with Windows**, **Keep Claude sign-in fresh**,
+  **Connect Codex status…**, and **Quit**.
 - Right-click the widget itself for a shorter menu with refresh, the dashboard,
-  dock, theme, size, tucking, **Hide console**, and **Quit**. Theme and size are
+  dock, theme, size, **Keep Claude sign-in fresh**, tucking, **Hide console**,
+  and **Quit**. Theme and size are
   here too because Windows may hide the tray icon.
 - Click the bar or caret to fold the widget, and click the corner stroke to tuck
   it. Click the tucked figure to restore it.

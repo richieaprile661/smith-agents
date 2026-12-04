@@ -222,7 +222,8 @@ these, once per computer:
 - **Claude Code's login.** In a terminal, run `claude`, then `/login`. The
   widget reads that login and shows every limit, including a model's own weekly
   limit and extra-usage credits. The login lapses after some hours unless you
-  keep using Claude Code in a terminal; the widget never renews it.
+  keep using Claude Code in a terminal. The widget never renews it itself, but
+  it can have Claude Code do so: see **Keep Claude sign-in fresh** below.
 - **The Claude desktop app.** Add the `smith-usage-feed` mod to Claude:
 
   ```sh
@@ -238,6 +239,16 @@ With both, the login's reading is shown while it works. When it lapses, the
 app's reading takes its place, and the limits only the login reports keep their
 last reading, drawn dim. The desktop app's own sign-in can't be used by the
 widget. Codex and Hermes need no step here.
+
+**Keep Claude sign-in fresh**, in the menu, is for a computer where Claude Code
+is rarely run in a terminal. With it on, when the usage endpoint turns the
+login down, the widget runs Claude Code once in the background and Claude Code
+renews its own login. The run is one short message to the smallest model, with
+no tools and nothing saved, at most once an hour. It counts against your plan
+like any other message, so the switch is off until you turn it on. An API key
+in the environment is left out of the run, so it is never billed. The widget
+itself still never reads, changes, or stores the login. A login that can no
+longer be renewed needs `claude` and `/login` again.
 
 <details>
 <summary>Install from source</summary>

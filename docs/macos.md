@@ -51,7 +51,8 @@ that login:
 - macOS might ask you to allow Keychain access. If you deny it, the widget stays
   disconnected.
 - The widget never refreshes or changes Claude's credentials. If your login
-  expires, renew it in Claude Code.
+  expires, renew it in Claude Code, or let Claude Code renew it by itself with
+  [Keep Claude sign-in fresh](#keep-claude-sign-in-fresh).
 
 For sign-in instructions, click **Connect Claude Code** in the menu. After you sign
 in, click **Refresh now**.
@@ -79,6 +80,34 @@ give `marketplace add` the checkout's path instead.
 The app doesn't report a model's own weekly limit or extra-usage credits. The
 widget shows those only while Claude Code is signed in; when the login lapses,
 it keeps their last reading, drawn dim, and says when it was taken.
+
+### Keep Claude sign-in fresh
+
+Turn on **Keep Claude sign-in fresh** in the menu if you rarely run Claude Code
+in Terminal. It is off by default.
+
+With it on, when the usage endpoint turns the login down, the widget runs
+Claude Code once in the background, and Claude Code renews its own login. The
+widget reads usage again as soon as that run ends.
+
+- The run is one short message to the smallest model, with no tools, no MCP
+  servers, and nothing saved. It counts against your plan like any other
+  message.
+- It happens at most once an hour, and only for a login the endpoint turned
+  down, never because of a network fault or a rate limit.
+- Variables that name an API key or another route (`ANTHROPIC_…`, `CLAUDE…`)
+  are left out of the run, so it uses Claude Code's saved login and is never
+  billed to a key.
+- The widget still never reads, changes, or stores the login. It starts Claude
+  Code and learns only whether it ended well; nothing Claude Code prints is
+  kept.
+- The run doesn't appear as a session in the widget.
+- Claude Code is looked for on the widget's `PATH`, then in `~/.local/bin`, `/opt/homebrew/bin`,
+  and `/usr/local/bin`.
+
+`widget.log` records each attempt as a line beginning `Claude sign-in:`. If it
+says Claude Code could not renew the login, sign in again: run `claude`, then
+`/login`.
 
 ## Use the widget
 

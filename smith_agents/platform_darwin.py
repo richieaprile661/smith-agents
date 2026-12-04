@@ -985,6 +985,7 @@ class MacTray:
         menu.addItem_(A.NSMenuItem.separatorItem())
         item(menu, "Start at login", w.toggle_autostart, autostart_enabled())
         item(menu, "Connect Claude Code…", w.connect_claude)
+        item(menu, "Keep Claude sign-in fresh", w.toggle_renew_sign_in, bool(w.config.get("renew_sign_in")))
         item(menu, "Connect Codex status…", w.connect_codex)
         if not w.demo:
             item(menu, "Set up window controls…", lambda: w.setup_window_controls(force=True))
