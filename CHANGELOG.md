@@ -3,6 +3,28 @@
 The one-line installer installs the latest GitHub release, pinned by version
 and checksum. Changes on `master` reach it only when a new version is released.
 
+## 1.1.15 — 4 December 2026
+
+### Added
+- **Keep Claude sign-in fresh**, a switch in the menu, off by default. Claude
+  Code's sign-in lapses some hours after Claude Code last ran, so on a computer
+  where Claude is used only through the desktop app the limits only the sign-in
+  reports (a model's own weekly limit, extra-usage credits) went stale. With
+  the switch on, when the usage endpoint turns the sign-in down the widget runs
+  Claude Code once in the background, Claude Code renews its own sign-in, and
+  usage is read again at once.
+  - The run is one short message to the smallest model, with no tools, no MCP
+    servers, and nothing saved, at most once an hour. It counts against the
+    plan like any other message.
+  - The widget still never reads, changes, or stores the sign-in. It starts
+    Claude Code and learns only whether it ended well; nothing Claude Code
+    prints is kept. `widget.log` records each attempt (`Claude sign-in: …`).
+  - Variables that name an API key or another route (`ANTHROPIC_…`, `CLAUDE…`)
+    are left out of the run, so it is never billed to a key.
+  - The run doesn't appear as a session in the widget.
+  - On Windows Claude Code must be installed as `claude.exe`; an npm
+    `claude.cmd` shim isn't used.
+
 ## 1.1.14 — 30 November 2026
 
 ### Fixed
