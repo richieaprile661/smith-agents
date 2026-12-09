@@ -12,11 +12,11 @@ SESSION = "6eff17ae-ef20-4d23-8cd7-e6fc909f4ccc"
 HOST_SESSION = "local_0b1c2d3e-4f50-4a61-8b72-9c8d7e6f5a40"
 
 
-def list_sessions(directory, transcript=None):
-    """List the session files in a directory as live processes."""
+def list_sessions(directory, transcript=None, alive=True):
+    """List the session files in a directory, as live processes unless told otherwise."""
     with patch.object(core, "SESSIONS_DIR", str(directory)), \
          patch.object(core.platform, "session_process_start", return_value=0), \
-         patch.object(core, "_pid_alive", return_value=True), \
+         patch.object(core, "_pid_alive", return_value=alive), \
          patch.object(core, "_agent_transcript", return_value=transcript), \
          patch.object(core, "list_subagents", return_value=[]):
         return core._list_claude_agents()
@@ -71,6 +71,78 @@ class SessionStateTests(unittest.TestCase):
         self.assertEqual(self.state({}, last_stop="end_turn"), "done")
         self.assertEqual(self.state({}, last_stop="tool_use"), "working")
         self.assertEqual(self.state({}, last_stop="tool_use", quiet_for=600), "needs")
+
+
+class OnlyOpenedSessionTests(unittest.TestCase):
+    """The Claude app starts a process for a session that is only looked at.
+    Until a turn runs in that process, the session is not one at work."""
+    OPENED = 1796810551.0                    # When this process took the session up.
+    BEFORE = "2026-12-04T15:07:37.816Z"      # Days earlier.
+    AFTER = "2026-12-09T10:03:14.000Z"       # Seconds later.
+
+    def rows(self, messages, alive=True, **record):
+        record = dict(dict(entrypoint="claude-desktop", status="idle",
+                           startedAt=int(self.OPENED * 1000)), **record)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "1.json").write_text(json.dumps(dict(
+                sessionId=SESSION, pid=123, cwd="/projects/shop", **record)))
+            transcript = root / "transcript.jsonl"
+            transcript.write_text("".join(
+                json.dumps(row, separators=(",", ":")) + "\n" for row in messages))
+            return list_sessions(root, str(transcript), alive)
+
+    def reply(self, at, stop="end_turn"):
+        return {"type": "assistant", "timestamp": at,
+                "message": {"stop_reason": stop, "content": [{"type": "text", "text": "Done."}]}}
+
+    def prompt(self, at):
+        return {"type": "user", "timestamp": at, "message": {"content": "Fix checkout"}}
+
+    def test_session_only_opened_in_the_app_is_not_listed(self):
+        # What the process writes when it takes up an old session: no message.
+        opened = [{"type": "last-prompt"}, {"type": "cost-state"}, {"type": "tools-used"}]
+        self.assertEqual(self.rows([self.prompt(self.BEFORE), self.reply(self.BEFORE)] + opened), [])
+
+    def test_session_that_ran_a_turn_since_it_was_opened_is_listed(self):
+        rows = self.rows([self.reply(self.BEFORE), self.prompt(self.AFTER), self.reply(self.AFTER)])
+        self.assertEqual([row["state"] for row in rows], ["done"])
+
+    def test_session_in_a_turn_since_it_was_opened_is_listed(self):
+        rows = self.rows([self.reply(self.BEFORE), self.prompt(self.AFTER)], status="busy")
+        self.assertEqual([row["state"] for row in rows], ["working"])
+
+    def test_busy_session_is_listed_before_its_new_prompt_is_written(self):
+        rows = self.rows([self.reply(self.BEFORE)], status="busy")
+        self.assertEqual([row["state"] for row in rows], ["working"])
+
+    def test_waiting_session_is_listed(self):
+        rows = self.rows([self.reply(self.BEFORE, stop="tool_use")], status="waiting")
+        self.assertEqual([row["state"] for row in rows], ["needs"])
+
+    def test_only_a_message_counts_as_a_turn(self):
+        # Records of other kinds, and notes the app adds for itself, are no turn.
+        later = [{"type": "frame-link", "timestamp": self.AFTER},
+                 dict(self.prompt(self.AFTER), isMeta=True)]
+        self.assertEqual(self.rows([self.reply(self.BEFORE)] + later), [])
+
+    def test_terminal_session_resumed_and_left_at_its_prompt_is_listed(self):
+        # In a terminal the session was opened on purpose, and that is its only window.
+        rows = self.rows([self.reply(self.BEFORE)], entrypoint="cli")
+        self.assertEqual([row["state"] for row in rows], ["done"])
+
+    def test_session_is_listed_when_its_last_message_cannot_be_read(self):
+        for messages in ([], [{"type": "last-prompt"}], [{"type": "assistant", "message": {}}]):
+            with self.subTest(messages=messages):
+                self.assertEqual(len(self.rows(messages)), 1)
+
+    def test_session_without_a_start_time_is_listed(self):
+        self.assertEqual(len(self.rows([self.reply(self.BEFORE)], startedAt=None)), 1)
+
+    def test_session_only_opened_is_not_listed_after_its_process_ends(self):
+        self.assertEqual(self.rows([self.reply(self.BEFORE)], alive=False), [])
+        closed = self.rows([self.reply(self.BEFORE), self.prompt(self.AFTER)], alive=False)
+        self.assertEqual([row["state"] for row in closed], ["closed"])
 
 
 class SessionNameTests(unittest.TestCase):

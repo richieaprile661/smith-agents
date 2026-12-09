@@ -894,18 +894,25 @@ def _agent_transcript(cwd, session_id):
     return path if os.path.exists(path) else None
 
 
-def _last_stop_reason(path):
-    """The final ``stop_reason`` in a transcript, read from the tail alone.
-    ``end_turn`` means the turn finished; anything else means it is still in
-    flight."""
+def _transcript_tail(path):
+    """The last whole lines of a transcript, or None when it cannot be read."""
     try:
         size = os.path.getsize(path)
         with open(path, "rb") as handle:
             if size > AGENT_TAIL_BYTES:
                 handle.seek(size - AGENT_TAIL_BYTES)
                 handle.readline()               # drop the partial first line
-            blob = handle.read()
+            return handle.read()
     except OSError:
+        return None
+
+
+def _last_stop_reason(path):
+    """The final ``stop_reason`` in a transcript, read from the tail alone.
+    ``end_turn`` means the turn finished; anything else means it is still in
+    flight."""
+    blob = _transcript_tail(path)
+    if blob is None:
         return None
     marker = b'"stop_reason":"'
     reason = None
@@ -918,6 +925,46 @@ def _last_stop_reason(path):
         if end != -1:
             reason = rest[:end].decode("ascii", "replace")
     return reason
+
+
+def _last_message_at(path):
+    """When the last prompt or reply in a transcript was written, read from the
+    tail alone, or None when the tail holds none. Only a message counts: the
+    notes Claude Code keeps for itself are written with no turn running."""
+    from .activity import stamp
+    for line in reversed((_transcript_tail(path) or b"").splitlines()):
+        if b'"timestamp"' not in line or b'"message"' not in line:
+            continue
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if (isinstance(row, dict) and row.get("type") in ("user", "assistant")
+                and isinstance(row.get("message"), dict) and not row.get("isMeta")):
+            at = stamp(row.get("timestamp"))
+            if at:
+                return at
+    return None
+
+
+def _only_opened(data, path):
+    """Whether a Claude desktop session was only looked at, with no turn run.
+
+    The app starts a process for a session as soon as it is opened, and keeps
+    it. That process has done nothing until a prompt reaches it: every message
+    in its transcript is from before it took the session up. The app's own
+    Open sessions count already covers such a session. A terminal session
+    resumed and left at its prompt was opened on purpose, and stays listed."""
+    if data.get("entrypoint") != "claude-desktop" or data.get("status") in ("busy", "waiting"):
+        return False
+    try:
+        opened = float(data.get("startedAt") or 0) / 1000.0
+    except (TypeError, ValueError):
+        return False
+    if not opened or not path:
+        return False
+    last = _last_message_at(path)
+    return last is not None and last < opened
 
 
 def _same_folder(one, other):
@@ -959,6 +1006,8 @@ def _list_claude_agents(idle_after=AGENT_IDLE_S):
             continue    # The widget's own two-second run of Claude Code, not a session of yours.
         session_id = data.get("sessionId") or ""
         path = _agent_transcript(cwd, session_id) if cwd and session_id else None
+        if _only_opened(data, path):
+            continue    # Looked at in the Claude app, not put to work.
         reason = _last_stop_reason(path) if path else None
         try:
             idle = now - os.path.getmtime(path) if path else None
