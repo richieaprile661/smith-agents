@@ -13,8 +13,8 @@ fi
 
 smith_install_dir=${SMITH_AGENTS_INSTALL_DIR:-"$HOME/Library/Application Support/Smith Agents"}
 # Install the published release, not master: the wheel is pinned by version and checksum.
-smith_version=1.1.15
-smith_sha256=fad9e8d05193bbfd8a63dea8dd305f53e261417387d858efb3a64e61a883218d
+smith_version=1.1.16
+smith_sha256=6f7002d95a8da6b7307a50308394ce380bf4c7e2d9a3bf1a82de27dd08ab7fc7
 smith_wheel=smith_agents-$smith_version-py3-none-any.whl
 mkdir -p "$smith_install_dir"
 if [ -n "${SMITH_AGENTS_PACKAGE:-}" ]; then

@@ -3,6 +3,18 @@
 The one-line installer installs the latest GitHub release, pinned by version
 and checksum. Changes on `master` reach it only when a new version is released.
 
+## 1.1.16 — 9 December 2026
+
+### Fixed
+- A session you only open in the Claude desktop app no longer appears as a
+  session at work. The app starts a Claude Code process for a session as soon
+  as you open it, and keeps it; the widget listed each one as a finished
+  session, though no turn had run in it, and as a closed one when the app ended
+  the process. A desktop session is now listed from its first prompt in that
+  process.
+  - A session you only opened is still counted under **Open sessions**.
+  - A terminal session resumed and left at its prompt is listed as before.
+
 ## 1.1.15 — 4 December 2026
 
 ### Added
